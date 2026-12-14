@@ -1,4 +1,4 @@
-import { For, Show, createSignal, onMount } from "solid-js";
+import { For, Show, createEffect, createSignal, onCleanup, onMount, type JSX } from "solid-js";
 import {
   GoogleAuthProvider,
   signInWithPopup,
@@ -25,7 +25,7 @@ import {
 } from "./onboarding/onboardingState";
 import { Illustration } from "./start/StartLayout";
 import { syncDraftToMe } from "./start/startSync";
-import { StartButton, StartError, StartInput, StartOption, StartPage } from "./start/StartUi";
+import { StartButton, StartError, StartInput, StartPage } from "./start/StartUi";
 
 function friendlyAuthError(
   err: unknown,
@@ -62,19 +62,85 @@ function friendlyAuthError(
   }
 }
 
-type AuthMethod = "email" | "register" | "telegram";
-type EmailSubMode = "password" | "link";
+/** Which field an auth error is about, so the message sits under it and the field is marked invalid. */
+type ErrorField = "email" | "password" | "both" | null;
 
+export function errorFieldFor(err: unknown): ErrorField {
+  switch ((err as { code?: string })?.code) {
+    case "auth/invalid-email":
+    case "auth/missing-email":
+    case "auth/email-already-in-use":
+      return "email";
+    case "auth/missing-password":
+    case "auth/weak-password":
+      return "password";
+    case "auth/invalid-credential":
+    case "auth/invalid-login-credentials":
+    case "auth/user-not-found":
+    case "auth/wrong-password":
+      return "both";
+    default:
+      return null;
+  }
+}
+
+type AuthMode = "sign-in" | "register";
+type AuthAction = "submit" | "link" | "google" | "reset";
+
+/** The Telegram button stays hidden until VITE_TELEGRAM_LOGIN=true (Telegram sign-in is not built yet). */
+const telegramLoginEnabled = () => import.meta.env.VITE_TELEGRAM_LOGIN === "true";
+
+/** /login: email + password, with an email link and Google as alternatives. */
 export function Login() {
+  return <AuthScreen mode="sign-in" />;
+}
+
+/** /register: a separate screen so it can be linked to directly (ads, referral links, the /start funnel). */
+export function Register() {
+  return <AuthScreen mode="register" />;
+}
+
+function AuthScreen(props: { mode: AuthMode }) {
   const { t, locale, setLocale } = useI18n();
-  const [method, setMethod] = createSignal<AuthMethod>("email");
-  const [emailSubMode, setEmailSubMode] = createSignal<EmailSubMode>("password");
+  const isRegister = () => props.mode === "register";
+  const telegram = telegramLoginEnabled();
   const [showPassword, setShowPassword] = createSignal(false);
   const [email, setEmail] = createSignal("");
   const [password, setPassword] = createSignal("");
-  const [busy, setBusy] = createSignal(false);
+  // The action in flight (null = idle): drives the disabled state and the busy label of its button.
+  const [action, setAction] = createSignal<AuthAction | null>(null);
+  const busy = () => action() !== null;
   const [info, setInfo] = createSignal<string | null>(null);
   const [error, setError] = createSignal<string | null>(null);
+  const [errorField, setErrorField] = createSignal<ErrorField>(null);
+  let emailInput: HTMLInputElement | undefined;
+  let passwordInput: HTMLInputElement | undefined;
+
+  const clearMessages = () => {
+    setError(null);
+    setErrorField(null);
+    setInfo(null);
+  };
+
+  /** Show an auth error next to the field it is about (or above the form) and move focus there. */
+  const fail = (err: unknown) => {
+    const field = errorFieldFor(err);
+    setError(friendlyAuthError(err, t));
+    setErrorField(field);
+    if (field === "email" || field === "both") emailInput?.focus();
+    else if (field === "password") passwordInput?.focus();
+  };
+  const fieldInvalid = (field: "email" | "password") =>
+    errorField() === field || errorField() === "both";
+
+  // Each screen gets its own tab title; restore the app's title when leaving.
+  const appTitle = document.title;
+  createEffect(() => {
+    document.title = `${isRegister() ? t("login.platformTitleRegister") : t("login.platformTitle")} · StoryWalkers`;
+  });
+  onCleanup(() => {
+    document.title = appTitle;
+  });
   const pendingPasswordStorageKey = "pendingPasswordForSignIn";
 
   const googleProvider = new GoogleAuthProvider();
@@ -85,24 +151,22 @@ export function Login() {
   });
 
   async function onEmailPasswordLogin() {
-    setError(null);
-    setInfo(null);
-    setBusy(true);
+    clearMessages();
+    setAction("submit");
     try {
       await signInWithEmailAndPassword(auth, email().trim(), password());
       setInfo(t("login.messages.signedIn"));
       await redirectIfLoggedIn();
     } catch (e) {
-      setError(friendlyAuthError(e, t));
+      fail(e);
     } finally {
-      setBusy(false);
+      setAction(null);
     }
   }
 
   async function onPasswordReset() {
-    setError(null);
-    setInfo(null);
-    setBusy(true);
+    clearMessages();
+    setAction("reset");
     try {
       const userEmail = email().trim();
       if (!userEmail) {
@@ -113,16 +177,15 @@ export function Login() {
       await sendPasswordResetEmail(auth, userEmail);
       setInfo(t("login.messages.passwordResetSent"));
     } catch (e) {
-      setError(friendlyAuthError(e, t));
+      fail(e);
     } finally {
-      setBusy(false);
+      setAction(null);
     }
   }
 
   async function onEmailPasswordRegister() {
-    setError(null);
-    setInfo(null);
-    setBusy(true);
+    clearMessages();
+    setAction("submit");
     try {
       const userEmail = email().trim();
       const userPassword = password();
@@ -153,31 +216,29 @@ export function Login() {
           // fall through
         }
       }
-      setError(friendlyAuthError(e, t));
+      fail(e);
     } finally {
-      setBusy(false);
+      setAction(null);
     }
   }
 
   async function onGoogleLogin() {
-    setError(null);
-    setInfo(null);
-    setBusy(true);
+    clearMessages();
+    setAction("google");
     try {
       await signInWithPopup(auth, googleProvider);
       setInfo(t("login.messages.googleSuccess"));
       await redirectIfLoggedIn();
     } catch (e) {
-      setError(friendlyAuthError(e, t));
+      fail(e);
     } finally {
-      setBusy(false);
+      setAction(null);
     }
   }
 
   async function onSendEmailLink() {
-    setError(null);
-    setInfo(null);
-    setBusy(true);
+    clearMessages();
+    setAction("link");
     try {
       const e = email().trim();
       if (!e)
@@ -193,9 +254,9 @@ export function Login() {
       window.localStorage.removeItem(pendingPasswordStorageKey);
       setInfo(t("login.messages.emailLinkSent"));
     } catch (e) {
-      setError(friendlyAuthError(e, t));
+      fail(e);
     } finally {
-      setBusy(false);
+      setAction(null);
     }
   }
 
@@ -238,10 +299,9 @@ export function Login() {
   }
 
   async function tryCompleteEmailLinkSignIn() {
-    setError(null);
-    setInfo(null);
+    clearMessages();
     if (!isSignInWithEmailLink(auth, window.location.href)) return;
-    setBusy(true);
+    setAction("link");
     try {
       const storedEmail = window.localStorage.getItem("emailForSignIn");
       const e = storedEmail || email().trim();
@@ -264,9 +324,9 @@ export function Login() {
       );
       await redirectIfLoggedIn();
     } catch (e) {
-      setError(friendlyAuthError(e, t));
+      fail(e);
     } finally {
-      setBusy(false);
+      setAction(null);
     }
   }
 
@@ -280,39 +340,163 @@ export function Login() {
     { value: "ru", label: "Русский" },
   ] as const;
 
+  const submit: JSX.EventHandler<HTMLFormElement, SubmitEvent> = (e) => {
+    e.preventDefault();
+    // Empty fields are reported next to the field without a round trip to Firebase.
+    if (!email().trim()) return fail({ code: "auth/missing-email" });
+    if (!password()) return fail({ code: "auth/missing-password" });
+    void (isRegister() ? onEmailPasswordRegister() : onEmailPasswordLogin());
+  };
+
+  const fieldError = (field: "email" | "password") => (
+    <Show when={error() && (field === "email" ? errorField() === "email" : errorField() === "password" || errorField() === "both")}>
+      <StartError id="auth-error">{error()}</StartError>
+    </Show>
+  );
+
+  const textLink =
+    "inline-flex min-h-[44px] cursor-pointer items-center px-2 text-sm font-semibold hover:underline disabled:opacity-50";
+
   return (
     <StartPage>
-      <Illustration step="channel" />
+      <Illustration step="channel" still />
 
-      <h1 class="st-heading">
-        {method() === "register"
-          ? t("login.platformTitleRegister")
-          : t("login.platformTitle")}
-      </h1>
-      <p class="st-lead text-[var(--st-muted)]">{t("login.accessGateLabel")}</p>
+      <div class="space-y-2">
+        <h1 class="st-heading">
+          {isRegister() ? t("login.platformTitleRegister") : t("login.platformTitle")}
+        </h1>
+        <p class="st-lead text-[var(--st-muted)]">
+          {isRegister() ? t("login.signUpSubtitle") : t("login.signInSubtitle")}
+        </p>
+      </div>
 
-      <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <StartOption
-          selected={method() === "email"}
-          disabled={busy()}
-          onClick={() => setMethod("email")}
-        >
-          {t("login.methodEmail")}
-        </StartOption>
-        <StartOption
-          selected={method() === "register"}
-          disabled={busy()}
-          onClick={() => setMethod("register")}
-        >
-          {t("login.methodRegister")}
-        </StartOption>
-        <StartOption
-          selected={method() === "telegram"}
-          disabled={busy()}
-          onClick={() => setMethod("telegram")}
-        >
-          {t("login.methodTelegram")}
-        </StartOption>
+      <Show when={info()}>
+        <div role="status" class="st-notice text-center text-sm leading-6">
+          {info()}
+        </div>
+      </Show>
+
+      {/* Errors that are not about one field (Google popup, network, profile) stay above the form. */}
+      <Show when={error() && !errorField()}>
+        <StartError id="auth-error">{error()}</StartError>
+      </Show>
+
+      <form class="space-y-4" onSubmit={submit} aria-busy={busy()} novalidate>
+        <div class="space-y-2">
+          <label class="st-label" for="email">
+            {t("login.emailLabel")}
+          </label>
+          <StartInput
+            ref={emailInput}
+            id="email"
+            type="email"
+            placeholder={t("login.emailPlaceholder")}
+            value={email()}
+            onInput={(e) => {
+              setEmail(e.currentTarget.value);
+              if (fieldInvalid("email")) clearMessages();
+            }}
+            autocomplete="email"
+            aria-invalid={fieldInvalid("email") ? "true" : undefined}
+            aria-describedby={fieldInvalid("email") ? "auth-error" : undefined}
+          />
+          {fieldError("email")}
+        </div>
+
+        <div class="space-y-2">
+          <label class="st-label" for="password">
+            {t("login.passwordLabel")}
+          </label>
+          <div class="relative">
+            <StartInput
+              ref={passwordInput}
+              id="password"
+              type={showPassword() ? "text" : "password"}
+              class="pr-14"
+              placeholder={t("login.passwordPlaceholder")}
+              value={password()}
+              onInput={(e) => {
+                setPassword(e.currentTarget.value);
+                if (fieldInvalid("password")) clearMessages();
+              }}
+              autocomplete={isRegister() ? "new-password" : "current-password"}
+              aria-invalid={fieldInvalid("password") ? "true" : undefined}
+              aria-describedby={fieldInvalid("password") ? "auth-error" : undefined}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((v) => !v)}
+              class="st-icon-btn absolute right-3 top-1/2 -translate-y-1/2"
+              aria-label={t("login.showPassword")}
+              aria-pressed={showPassword()}
+            >
+              <Icon name={showPassword() ? "visibility_off" : "visibility"} class="text-lg" />
+            </button>
+          </div>
+          {fieldError("password")}
+          <Show when={!isRegister()}>
+            <div class="flex justify-end">
+              <button
+                type="button"
+                class={`${textLink} -mr-2 text-[var(--st-red)]`}
+                disabled={busy()}
+                onClick={onPasswordReset}
+              >
+                {t("login.forgotPassword")}
+              </button>
+            </div>
+          </Show>
+        </div>
+
+        <div class="flex flex-col items-center gap-1 pt-1">
+          <StartButton
+            type="submit"
+            class="w-full gap-3 sm:w-auto"
+            disabled={busy()}
+            aria-busy={action() === "submit"}
+          >
+            <Show
+              when={action() === "submit"}
+              fallback={isRegister() ? t("login.createAccount") : t("login.signInPassword")}
+            >
+              <span class="st-spinner" aria-hidden="true" />
+              {isRegister() ? t("login.creatingAccount") : t("login.signingIn")}
+            </Show>
+          </StartButton>
+          <Show when={!isRegister()}>
+            <button
+              type="button"
+              class={`${textLink} gap-2 text-[var(--st-muted)] hover:text-[var(--st-red)]`}
+              disabled={busy()}
+              onClick={onSendEmailLink}
+            >
+              <Show when={action() === "link"} fallback={t("login.sendLink")}>
+                <span class="st-spinner" aria-hidden="true" />
+                {t("login.sendingLink")}
+              </Show>
+            </button>
+          </Show>
+        </div>
+
+        {/* Screen readers hear the in-flight state; the button label alone is not announced. */}
+        <p class="sr-only" aria-live="polite">
+          {action() === "submit"
+            ? isRegister()
+              ? t("login.creatingAccount")
+              : t("login.signingIn")
+            : action() === "link"
+              ? t("login.sendingLink")
+              : ""}
+        </p>
+      </form>
+
+      <div class="flex items-center gap-3 text-xs uppercase tracking-[0.1em] text-[var(--st-muted)]">
+        <span class="h-px flex-1 bg-[var(--st-line)]" />
+        {t("login.or")}
+        <span class="h-px flex-1 bg-[var(--st-line)]" />
+      </div>
+
+      <div class={telegram ? "grid grid-cols-1 gap-3 sm:grid-cols-2" : "grid grid-cols-1 gap-3"}>
         <button type="button" class="st-option gap-2" disabled={busy()} onClick={onGoogleLogin}>
           <svg aria-hidden="true" viewBox="0 0 24 24" class="size-4 shrink-0">
             <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" />
@@ -320,150 +504,45 @@ export function Login() {
             <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05" />
             <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" />
           </svg>
-          {t("login.methodGoogle")}
+          {t("login.continueGoogle")}
         </button>
+        <Show when={telegram}>
+          <button
+            type="button"
+            class="st-option"
+            disabled={busy()}
+            onClick={() => {
+              clearMessages();
+              setInfo(`${t("login.telegramTitle")}: ${t("login.telegramSoon")}`);
+            }}
+          >
+            {t("login.methodTelegram")}
+          </button>
+        </Show>
       </div>
 
-      <Show when={info()}>
-        <div role="status" class="st-notice text-center text-xs leading-5">
-          {info()}
-        </div>
-      </Show>
+      <p class="text-center">
+        <a href={isRegister() ? "/login" : "/register"} class={`${textLink} text-[var(--st-red)]`}>
+          {isRegister() ? t("login.switchToSignIn") : t("login.switchToSignUp")}
+        </a>
+      </p>
 
-      <Show when={error()}>
-        <StartError>{error()}</StartError>
-      </Show>
-
-      {/* Email / Register form */}
-      <Show when={method() !== "telegram"}>
-        <div class="space-y-4">
-          {/* Sub-tabs: email mode only */}
-          <Show when={method() === "email"}>
-            <div class="flex justify-center gap-2">
-              <StartButton
-                variant="small"
-                aria-pressed={emailSubMode() === "password"}
-                onClick={() => setEmailSubMode("password")}
-              >
-                {t("login.subTabPassword")}
-              </StartButton>
-              <StartButton
-                variant="small"
-                aria-pressed={emailSubMode() === "link"}
-                onClick={() => setEmailSubMode("link")}
-              >
-                {t("login.subTabLink")}
-              </StartButton>
-            </div>
-          </Show>
-
-          <div class="space-y-2">
-            <label class="st-label" for="email">
-              {t("login.emailLabel")}
-            </label>
-            <StartInput
-              id="email"
-              type="email"
-              placeholder={t("login.emailPlaceholder")}
-              value={email()}
-              onInput={(e) => setEmail(e.currentTarget.value)}
-              autocomplete="email"
-            />
-          </div>
-
-          {/* Password field: register mode OR email+password sub-mode */}
-          <Show when={method() === "register" || emailSubMode() === "password"}>
-            <div class="space-y-2">
-              <div class="flex items-center justify-between gap-3">
-                <label class="st-label" for="password">
-                  {t("login.passwordLabel")}
-                </label>
-                <Show when={method() === "email"}>
-                  <button
-                    type="button"
-                    class="cursor-pointer text-xs font-semibold text-[var(--st-red)] hover:underline disabled:opacity-50"
-                    disabled={busy()}
-                    onClick={onPasswordReset}
-                  >
-                    {t("login.forgotPassword")}
-                  </button>
-                </Show>
-              </div>
-              <div class="relative">
-                <StartInput
-                  id="password"
-                  type={showPassword() ? "text" : "password"}
-                  class="pr-14"
-                  placeholder={t("login.passwordPlaceholder")}
-                  value={password()}
-                  onInput={(e) => setPassword(e.currentTarget.value)}
-                  autocomplete={method() === "register" ? "new-password" : "current-password"}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((v) => !v)}
-                  class="st-icon-btn absolute right-3 top-1/2 -translate-y-1/2"
-                  tabindex="-1"
-                >
-                  <Icon
-                    name={showPassword() ? "visibility_off" : "visibility"}
-                    class="text-base"
-                  />
-                </button>
-              </div>
-            </div>
-          </Show>
-
-          <div class="flex justify-center pt-1">
-            <Show
-              when={method() === "register"}
-              fallback={
-                <Show
-                  when={emailSubMode() === "link"}
-                  fallback={
-                    <StartButton disabled={busy()} onClick={onEmailPasswordLogin}>
-                      {t("login.signInPassword")}
-                    </StartButton>
-                  }
-                >
-                  <StartButton disabled={busy()} onClick={onSendEmailLink}>
-                    {t("login.sendLink")}
-                  </StartButton>
-                </Show>
-              }
+      <div
+        class="flex justify-center gap-2 border-t border-[var(--st-line)] pt-4"
+        role="group"
+        aria-label={t("common.language")}
+      >
+        <For each={languages}>
+          {(language) => (
+            <StartButton
+              variant="small"
+              aria-pressed={locale() === language.value}
+              onClick={() => setLocale(language.value)}
             >
-              <StartButton disabled={busy()} onClick={onEmailPasswordRegister}>
-                {t("login.createAccount")}
-              </StartButton>
-            </Show>
-          </div>
-        </div>
-      </Show>
-
-      {/* Telegram stub */}
-      <Show when={method() === "telegram"}>
-        <div class="space-y-2 py-6 text-center">
-          <p class="text-sm font-bold">{t("login.telegramTitle")}</p>
-          <p class="st-lead text-[var(--st-muted)]">{t("login.telegramSoon")}</p>
-        </div>
-      </Show>
-
-      <div class="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--st-line)] pt-4 text-[0.65rem] text-[var(--st-muted)]">
-        <span>{t("login.sslLabel")}</span>
-        <div class="flex gap-2" role="group" aria-label={t("common.language")}>
-          <For each={languages}>
-            {(language) => (
-              <StartButton
-                variant="small"
-                aria-pressed={locale() === language.value}
-                onClick={() => setLocale(language.value)}
-              >
-                {language.label}
-              </StartButton>
-            )}
-          </For>
-        </div>
-        <span>{t("login.versionLabel")}</span>
+              {language.label}
+            </StartButton>
+          )}
+        </For>
       </div>
     </StartPage>
   );

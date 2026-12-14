@@ -230,6 +230,10 @@ type RawDictionary = {
     signInPassword: string;
     createAccount: string;
     sendLink: string;
+    showPassword: string;
+    signingIn: string;
+    creatingAccount: string;
+    sendingLink: string;
     or: string;
     continueGoogle: string;
     switchToSignIn: string;
@@ -237,14 +241,7 @@ type RawDictionary = {
     accessGateLabel: string;
     platformTitle: string;
     platformTitleRegister: string;
-    methodEmail: string;
-    methodRegister: string;
     methodTelegram: string;
-    methodGoogle: string;
-    subTabPassword: string;
-    subTabLink: string;
-    sslLabel: string;
-    versionLabel: string;
     telegramTitle: string;
     telegramSoon: string;
     messages: {
@@ -796,18 +793,22 @@ const dictionaries: Record<Locale, RawDictionary> = {
       modeSignIn: "Sign in",
       modeSignUp: "Register",
       signInTitle: "Welcome back",
-      signInSubtitle: "Use password, email link, or Google to continue.",
+      signInSubtitle: "Welcome back. Sign in with your email and password.",
       signUpTitle: "Create your account",
       signUpSubtitle:
-        "Register with email and password or continue with Google.",
+        "Sign up with email and password, or continue with Google.",
       emailLabel: "Email",
       emailPlaceholder: "you@example.com",
       passwordLabel: "Password",
       passwordPlaceholder: "••••••••",
       forgotPassword: "Forgot password?",
-      signInPassword: "Sign in with password",
-      createAccount: "Create account (email/password)",
-      sendLink: "Send sign-in link (passwordless)",
+      signInPassword: "Sign in",
+      createAccount: "Create account",
+      sendLink: "Email me a sign-in link instead",
+      showPassword: "Show password",
+      signingIn: "Signing in…",
+      creatingAccount: "Creating account…",
+      sendingLink: "Sending the link…",
       or: "or",
       continueGoogle: "Continue with Google",
       switchToSignIn: "Already have an account? Sign in",
@@ -815,14 +816,7 @@ const dictionaries: Record<Locale, RawDictionary> = {
       accessGateLabel: "STORYWALKERS ACCESS GATE",
       platformTitle: "Sign in to platform",
       platformTitleRegister: "Create account",
-      methodEmail: "By Email",
-      methodRegister: "Register",
       methodTelegram: "Telegram",
-      methodGoogle: "Google",
-      subTabPassword: "Password",
-      subTabLink: "Magic Link",
-      sslLabel: "SSL Encryption",
-      versionLabel: "StoryWalkers ID v2.6",
       telegramTitle: "Sign in via Telegram",
       telegramSoon: "Coming soon",
       messages: {
@@ -1404,7 +1398,7 @@ const dictionaries: Record<Locale, RawDictionary> = {
       modeSignIn: "Вход",
       modeSignUp: "Регистрация",
       signInTitle: "С возвращением",
-      signInSubtitle: "Войдите по паролю, ссылке из письма или через Google.",
+      signInSubtitle: "С возвращением. Войдите по email и паролю.",
       signUpTitle: "Создайте аккаунт",
       signUpSubtitle:
         "Зарегистрируйтесь по email и паролю или продолжите через Google.",
@@ -1413,9 +1407,13 @@ const dictionaries: Record<Locale, RawDictionary> = {
       passwordLabel: "Пароль",
       passwordPlaceholder: "••••••••",
       forgotPassword: "Забыли пароль?",
-      signInPassword: "Войти по паролю",
-      createAccount: "Создать аккаунт (email/пароль)",
-      sendLink: "Отправить ссылку для входа",
+      signInPassword: "Войти",
+      createAccount: "Создать аккаунт",
+      sendLink: "Получить ссылку для входа на почту",
+      showPassword: "Показать пароль",
+      signingIn: "Входим…",
+      creatingAccount: "Создаём аккаунт…",
+      sendingLink: "Отправляем ссылку…",
       or: "или",
       continueGoogle: "Продолжить с Google",
       switchToSignIn: "Уже есть аккаунт? Войти",
@@ -1423,14 +1421,7 @@ const dictionaries: Record<Locale, RawDictionary> = {
       accessGateLabel: "STORYWALKERS ACCESS GATE",
       platformTitle: "Вход на платформу",
       platformTitleRegister: "Регистрация",
-      methodEmail: "По Почте",
-      methodRegister: "Регистрация",
       methodTelegram: "Telegram",
-      methodGoogle: "Google",
-      subTabPassword: "Вход по паролю",
-      subTabLink: "Ссылка на почту",
-      sslLabel: "SSL Шифрование",
-      versionLabel: "StoryWalkers ID v2.6",
       telegramTitle: "Войти через Telegram",
       telegramSoon: "Скоро доступно",
       messages: {

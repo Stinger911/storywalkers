@@ -17,6 +17,11 @@ const Login = lazy(async () => {
   return { default: module.Login };
 });
 
+const Register = lazy(async () => {
+  const module = await import("./routes/Login.tsx");
+  return { default: module.Register };
+});
+
 const Blocked = lazy(async () => {
   const module = await import("./routes/Blocked.tsx");
   return { default: module.Blocked };
@@ -359,6 +364,7 @@ export default function App() {
         <Router>
           <Route path="/" component={Landing} />
           <Route path="/login" component={Login} />
+          <Route path={["/register", "/signup"]} component={Register} />
           <Route path="/blocked" component={Blocked} />
           <Route path="/student" component={StudentHomeRoute} />
           <Route path="/student/home" component={StudentHomeRoute} />
