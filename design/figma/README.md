@@ -33,7 +33,7 @@ Figma files:
 
 ## Not from Figma
 
-The onboarding animations used by `StartLayout.tsx` (`/start/anim/ill*.mp4`) came from a shared
+The onboarding animations used by `StartLayout.tsx` (`/start/anim/ill*.gif`) came from a shared
 Dropbox folder, not from Figma: they were downloaded, unzipped and then copied to
 `frontend/public/start/anim/`. They are not duplicated here — see that directory.
 

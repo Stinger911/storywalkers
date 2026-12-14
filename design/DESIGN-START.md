@@ -204,7 +204,7 @@ Fix these when touching the file; the tokens above are the target values.
 
 - The signed-in app (`/app/*`) and the vault-side marketing pages: those follow `DESIGN.md` /
   `DESIGN-DARK.md` and the `src/App.css` token set.
-- Motion assets: the ten `.mp4` illustrations in `frontend/public/start/anim/` are referenced by
+- Motion assets: the ten `.gif` illustrations in `frontend/public/start/anim/` are referenced by
   filename only — they are not design tokens.
 - Icons: the Figma frame «иконки» was never exported; `StartTopic.tsx` renders emoji stand-ins and
   expects `frontend/public/start/icons/<slug>.svg`.

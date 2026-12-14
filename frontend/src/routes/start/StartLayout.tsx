@@ -1,4 +1,12 @@
-import { createEffect, createSignal, For, on, Show, type JSX } from "solid-js";
+import {
+  createEffect,
+  createSignal,
+  For,
+  on,
+  onCleanup,
+  Show,
+  type JSX,
+} from "solid-js";
 
 import { useI18n } from "../../lib/i18n";
 import { QuoteCarousel } from "./QuoteCarousel";
@@ -37,35 +45,72 @@ function SummaryPanel(props: { draft: StartDraft }) {
           ? t("start.panel.monetizationOn")
           : t("start.panel.monetizationOff");
     return [
-      { label: t("start.panel.channelName"), value: draft.channel?.title || null },
+      {
+        label: t("start.panel.channelName"),
+        value: draft.channel?.title || null,
+      },
       {
         label: t("start.panel.topic"),
         value: draft.topic ? t(`start.topics.${draft.topic}`) : null,
         upper: true,
       },
-      { label: t("start.panel.subscribers"), value: formatCount(draft.channel?.subscriberCount) },
-      { label: t("start.panel.videos"), value: formatCount(draft.channel?.videoCount) },
-      { label: t("start.panel.views"), value: formatCount(draft.channel?.viewCount) },
+      {
+        label: t("start.panel.subscribers"),
+        value: formatCount(draft.channel?.subscriberCount),
+      },
+      {
+        label: t("start.panel.videos"),
+        value: formatCount(draft.channel?.videoCount),
+      },
+      {
+        label: t("start.panel.views"),
+        value: formatCount(draft.channel?.viewCount),
+      },
       { label: t("start.panel.monetization"), value: monetization },
       {
         label: t("start.panel.currentGoal"),
-        value: draft.targetMilestone ? t(`start.milestones.${draft.targetMilestone}`) : null,
+        value: draft.targetMilestone
+          ? t(`start.milestones.${draft.targetMilestone}`)
+          : null,
       },
     ];
   };
 
   return (
-    <aside class="st-card st-card-fill relative px-6 pb-4 pt-6" aria-label={t("start.summary.title")}>
+    <aside
+      class="st-card st-card-fill relative px-6 pb-4 pt-6"
+      aria-label={t("start.summary.title")}
+    >
       <svg
         aria-hidden="true"
         class="pointer-events-none absolute -top-5 right-2 z-10 h-[65px] w-[55px]"
         viewBox="0 0 55 65"
         fill="none"
       >
-        <path d="M44 4l8 8-9 9-8-8z" fill="#fff" stroke="#111" stroke-width="2" />
-        <path d="M40 16l-6 6 8 8 6-6z" fill="#fff" stroke="#111" stroke-width="2" />
-        <path d="M33 26L12 62" stroke="#111" stroke-width="2" stroke-linecap="round" />
-        <path d="M39 12l4 4" stroke="#d91a1c" stroke-width="3" stroke-linecap="round" />
+        <path
+          d="M44 4l8 8-9 9-8-8z"
+          fill="#fff"
+          stroke="#111"
+          stroke-width="2"
+        />
+        <path
+          d="M40 16l-6 6 8 8 6-6z"
+          fill="#fff"
+          stroke="#111"
+          stroke-width="2"
+        />
+        <path
+          d="M33 26L12 62"
+          stroke="#111"
+          stroke-width="2"
+          stroke-linecap="round"
+        />
+        <path
+          d="M39 12l4 4"
+          stroke="#d91a1c"
+          stroke-width="3"
+          stroke-linecap="round"
+        />
       </svg>
       <div
         class="pointer-events-none absolute inset-0 overflow-hidden rounded-[30px] opacity-30"
@@ -115,11 +160,19 @@ function Stepper(props: { step: StepperStep; draft: StartDraft }) {
         <For each={STEPPER_STEPS}>
           {(step, index) => {
             const state = () =>
-              index() < currentIndex() ? "done" : index() === currentIndex() ? "current" : "todo";
+              index() < currentIndex()
+                ? "done"
+                : index() === currentIndex()
+                  ? "current"
+                  : "todo";
             return (
               <>
                 <Show when={index() > 0}>
-                  <li aria-hidden="true" class="st-step-link" data-done={index() <= currentIndex()} />
+                  <li
+                    aria-hidden="true"
+                    class="st-step-link"
+                    data-done={index() <= currentIndex()}
+                  />
                 </Show>
                 <li
                   class="st-step"
@@ -138,7 +191,9 @@ function Stepper(props: { step: StepperStep; draft: StartDraft }) {
   );
 }
 
-/* ---------- illustration: illN.mp4 once on entrance, then illN_2.mp4 in a loop ---------- */
+/* ---------- illustration: illN.gif once on entrance, then illN_2.gif in a loop ---------- */
+
+const ONE_SHOT_MS = 4030; // duration of illN.gif
 
 const ILLUSTRATION_INDEX: Record<StepperStep, number> = {
   channel: 1,
@@ -148,7 +203,16 @@ const ILLUSTRATION_INDEX: Record<StepperStep, number> = {
   payment: 5,
 };
 
-export function Illustration(props: { step: StepperStep }) {
+const FORMAT_GIF: Record<string, string> = {
+  live: "dynaic_shooting",
+  talking_head: "talking_head",
+  voiceover: "no_face",
+};
+
+export function Illustration(props: {
+  step: StepperStep;
+  format?: string | null;
+}) {
   const index = () => ILLUSTRATION_INDEX[props.step];
   const [looping, setLooping] = createSignal(false);
   const reduced = () =>
@@ -156,34 +220,63 @@ export function Illustration(props: { step: StepperStep }) {
     typeof window.matchMedia === "function" &&
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  createEffect(on(index, () => setLooping(false)));
+  let timer: number | undefined;
+  const clearTimer = () => window.clearTimeout(timer);
+  createEffect(
+    on(index, () => {
+      clearTimer();
+      setLooping(false);
+    }),
+  );
+  onCleanup(clearTimer);
+
+  const formatGif = () =>
+    props.step === "topic" && props.format
+      ? FORMAT_GIF[props.format]
+      : undefined;
 
   return (
-    <div class="mx-auto aspect-[788/342] w-full max-w-[788px] overflow-hidden" aria-hidden="true">
+    <div
+      class="mx-auto aspect-[788/342] w-full max-w-[788px] overflow-hidden"
+      aria-hidden="true"
+    >
       <Show
-        when={looping() || reduced()}
+        when={!formatGif()}
         fallback={
-          <video
+          <img
             class="size-full object-cover"
-            src={`/start/anim/ill${index()}.mp4`}
-            autoplay
-            muted
-            playsinline
-            preload="auto"
-            onEnded={() => setLooping(true)}
-            onError={() => setLooping(true)}
+            src={`/start/anim/${formatGif()}.gif`}
+            alt=""
           />
         }
       >
-        <video
-          class="size-full object-cover"
-          src={`/start/anim/ill${index()}_2.mp4`}
-          autoplay={!reduced()}
-          loop
-          muted
-          playsinline
-          preload="auto"
-        />
+        <Show
+          when={looping() && !reduced()}
+          fallback={
+            // illN.gif has no loop extension: plays once and holds its last frame.
+            <img
+              class="size-full object-cover"
+              src={`/start/anim/ill${index()}.gif`}
+              alt=""
+              onLoad={() => {
+                clearTimer();
+                if (!reduced())
+                  timer = window.setTimeout(
+                    () => setLooping(true),
+                    ONE_SHOT_MS,
+                  );
+              }}
+              onError={() => setLooping(true)}
+            />
+          }
+        >
+          {/* illN_2.gif loops forever */}
+          <img
+            class="size-full object-cover"
+            src={`/start/anim/ill${index()}_2.gif`}
+            alt=""
+          />
+        </Show>
       </Show>
     </div>
   );
@@ -198,7 +291,7 @@ export function StartLayout(props: StartLayoutProps) {
         <section class="st-card px-8 pb-10 pt-12 sm:px-16">
           <Stepper step={props.step} draft={props.draft} />
           <div class="mt-2">
-            <Illustration step={props.step} />
+            <Illustration step={props.step} format={props.draft.format} />
           </div>
           <div class="st-enter mt-1 space-y-5" data-step={props.step}>
             <h1 class="st-heading">{props.title}</h1>
