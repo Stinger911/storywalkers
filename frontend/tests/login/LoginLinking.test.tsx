@@ -1,9 +1,10 @@
 import { fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
+import type { JSX } from "solid-js";
 import { vi } from "vitest";
 
 import { I18nProvider } from "../../src/lib/i18n";
 import { ThemeProvider } from "../../src/lib/theme";
-import { Login } from "../../src/routes/Login";
+import { Login, Register } from "../../src/routes/Login";
 
 const {
   authMock,
@@ -134,11 +135,9 @@ describe("Login linking", () => {
 
     render(() => (
       <ThemeProvider>
-
         <I18nProvider>
-          <Login />
+          <Register />
         </I18nProvider>
-
       </ThemeProvider>
     ));
 
@@ -148,10 +147,7 @@ describe("Login linking", () => {
     fireEvent.input(screen.getByLabelText("Password"), {
       target: { value: "secret123" },
     });
-    fireEvent.click(screen.getByRole("button", { name: /Register/ }));
-    fireEvent.click(
-      screen.getByRole("button", { name: /Create account \(email\/password\)/ }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Create account" }));
 
     await waitFor(() => {
       expect(fetchSignInMethodsForEmailMock).toHaveBeenCalledWith(
@@ -299,37 +295,89 @@ describe("Login linking", () => {
     });
   });
 
-  it("switches between sign-in and registration modes", async () => {
-    isSignInWithEmailLinkMock.mockReturnValue(false);
-
+  const renderScreen = (screenEl: () => JSX.Element) =>
     render(() => (
       <ThemeProvider>
-
-        <I18nProvider>
-          <Login />
-        </I18nProvider>
-
+        <I18nProvider>{screenEl()}</I18nProvider>
       </ThemeProvider>
     ));
 
-    expect(screen.getByText("Sign in to platform")).toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: /Sign in with password/ }),
-    ).toBeInTheDocument();
+  it("keeps the sign-in screen short and links to registration", () => {
+    isSignInWithEmailLinkMock.mockReturnValue(false);
+    renderScreen(() => <Login />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Magic Link" }));
-    expect(
-      screen.getByRole("button", { name: /Send sign-in link \(passwordless\)/ }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Sign in to platform" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sign in" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Email me a sign-in link instead" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Continue with Google/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Create account" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Need an account? Register" })).toHaveAttribute(
+      "href",
+      "/register",
+    );
+  });
 
-    fireEvent.click(screen.getByRole("button", { name: /Register/ }));
+  it("hides the Telegram button unless it is enabled", () => {
+    isSignInWithEmailLinkMock.mockReturnValue(false);
+    const { unmount } = renderScreen(() => <Login />);
+    expect(screen.queryByRole("button", { name: "Telegram" })).not.toBeInTheDocument();
+    unmount();
 
-    expect(await screen.findByText("Create account")).toBeInTheDocument();
+    vi.stubEnv("VITE_TELEGRAM_LOGIN", "true");
+    renderScreen(() => <Login />);
+    fireEvent.click(screen.getByRole("button", { name: "Telegram" }));
+    expect(screen.getByRole("status")).toHaveTextContent("Sign in via Telegram: Coming soon");
+    vi.unstubAllEnvs();
+  });
+
+  it("registers on its own screen, which links back to sign-in", async () => {
+    isSignInWithEmailLinkMock.mockReturnValue(false);
+    createUserWithEmailAndPasswordMock.mockResolvedValue({});
+    renderScreen(() => <Register />);
+
+    expect(screen.getByRole("heading", { name: "Create account" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Password")).toHaveAttribute("autocomplete", "new-password");
+    expect(screen.queryByRole("button", { name: "Forgot password?" })).not.toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: /Send sign-in link \(passwordless\)/ }),
+      screen.queryByRole("button", { name: "Email me a sign-in link instead" }),
     ).not.toBeInTheDocument();
-    expect(
-      screen.getByRole("button", { name: /Create account \(email\/password\)/ }),
-    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Telegram" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Already have an account? Sign in" })).toHaveAttribute(
+      "href",
+      "/login",
+    );
+
+    fireEvent.input(screen.getByLabelText("Email"), { target: { value: " new@example.com " } });
+    fireEvent.input(screen.getByLabelText("Password"), { target: { value: "secret123" } });
+    // Enter in a field submits the form.
+    fireEvent.submit(screen.getByLabelText("Password").closest("form")!);
+
+    await waitFor(() =>
+      expect(createUserWithEmailAndPasswordMock).toHaveBeenCalledWith(
+        authMock,
+        "new@example.com",
+        "secret123",
+      ),
+    );
+    expect(signInWithEmailAndPasswordMock).not.toHaveBeenCalled();
+  });
+
+  it("signs in when the sign-in form is submitted", async () => {
+    isSignInWithEmailLinkMock.mockReturnValue(false);
+    signInWithEmailAndPasswordMock.mockResolvedValue({});
+    renderScreen(() => <Login />);
+
+    fireEvent.input(screen.getByLabelText("Email"), { target: { value: "user@example.com" } });
+    fireEvent.input(screen.getByLabelText("Password"), { target: { value: "secret123" } });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+
+    await waitFor(() =>
+      expect(signInWithEmailAndPasswordMock).toHaveBeenCalledWith(
+        authMock,
+        "user@example.com",
+        "secret123",
+      ),
+    );
+    expect(createUserWithEmailAndPasswordMock).not.toHaveBeenCalled();
   });
 });

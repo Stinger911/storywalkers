@@ -50,6 +50,10 @@ tags.
 
 - New design for onboarding, sign-in, blocked, profile, expert and payment
   screens, with self-hosted fonts.
+- Simpler sign-in screen: email and password, with an email link and Google as
+  alternatives. Registration has its own screen at `/register` (also `/signup`)
+  that can be linked to directly; the funnel's "Register" button opens it. The
+  Telegram button is hidden until `VITE_TELEGRAM_LOGIN=true`.
 - A free "first hundred" checkout activates access at once. The payment page then
   links to the dashboard and keeps the Boosty link for the community payment.
 - The "first hundred" limit counts active students only.

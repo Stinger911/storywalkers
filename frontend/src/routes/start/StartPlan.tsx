@@ -155,7 +155,8 @@ export function StartPlan() {
       setError(t("start.plan.selectAtLeastOne"));
       return;
     }
-    navigate("/login");
+    // /login and /register save the answers; a signed-in student passes straight through.
+    navigate(auth.me() ? "/login" : "/register");
   };
 
   const price = (cents: number | null) => (cents === null ? "" : formatCents(cents, "USD"));
@@ -340,7 +341,6 @@ export function StartPlan() {
         <StartButton variant="secondary" onClick={() => navigate(startPath("goal"))}>
           {t("start.plan.back")}
         </StartButton>
-        {/* /login saves the answers; a signed-in student passes straight through. */}
         <StartButton onClick={register}>
           {auth.me() ? t("start.plan.continue") : t("start.plan.register")}
         </StartButton>

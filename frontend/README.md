@@ -24,6 +24,9 @@ VITE_API_BASE=
 
 `VITE_API_BASE` can be empty for same-origin (`/api`).
 
+`VITE_TELEGRAM_LOGIN=true` shows the Telegram button on `/login` and `/register`
+(hidden by default: Telegram sign-in is not implemented yet).
+
 ## Run
 
 ```bash
@@ -33,5 +36,6 @@ npm run dev
 ## Routes
 
 - `/login`
+- `/register` (alias `/signup`)
 - `/student/*`
 - `/admin/*`
