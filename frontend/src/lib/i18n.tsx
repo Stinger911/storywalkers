@@ -231,6 +231,9 @@ type RawDictionary = {
     createAccount: string;
     sendLink: string;
     showPassword: string;
+    signingIn: string;
+    creatingAccount: string;
+    sendingLink: string;
     or: string;
     continueGoogle: string;
     switchToSignIn: string;
@@ -803,6 +806,9 @@ const dictionaries: Record<Locale, RawDictionary> = {
       createAccount: "Create account",
       sendLink: "Email me a sign-in link instead",
       showPassword: "Show password",
+      signingIn: "Signing in…",
+      creatingAccount: "Creating account…",
+      sendingLink: "Sending the link…",
       or: "or",
       continueGoogle: "Continue with Google",
       switchToSignIn: "Already have an account? Sign in",
@@ -1405,6 +1411,9 @@ const dictionaries: Record<Locale, RawDictionary> = {
       createAccount: "Создать аккаунт",
       sendLink: "Получить ссылку для входа на почту",
       showPassword: "Показать пароль",
+      signingIn: "Входим…",
+      creatingAccount: "Создаём аккаунт…",
+      sendingLink: "Отправляем ссылку…",
       or: "или",
       continueGoogle: "Продолжить с Google",
       switchToSignIn: "Уже есть аккаунт? Войти",

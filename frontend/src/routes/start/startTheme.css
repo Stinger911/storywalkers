@@ -18,12 +18,17 @@
   --st-red: #d91a1c;
   --st-red-border: #d9272e;
   --st-red-soft: #fce7e9;
+  /* Red text on --st-red-soft: --st-red there is only 4.3:1, this is 5.1:1. */
+  --st-red-on-soft: #c4161a;
   --st-ink: #111111;
   --st-line: #d6d6d6;
   --st-surface: #fafafa;
-  --st-muted: #8a8a8a;
-  --st-grad: linear-gradient(95deg, var(--st-orange) 0%, var(--st-red) 100%);
-  --st-grad-hover: linear-gradient(95deg, #f0510a 0%, #cf1518 100%);
+  /* #6b6b6b keeps grey text at 5.3:1 on white (WCAG AA 4.5:1). */
+  --st-muted: #6b6b6b;
+  /* White text needs 4.5:1 across the whole gradient: #c2410c is 5.2:1, var(--st-red) 5.1:1. */
+  --st-grad-start: #c2410c;
+  --st-grad: linear-gradient(95deg, var(--st-grad-start) 0%, var(--st-red) 100%);
+  --st-grad-hover: linear-gradient(95deg, #b23a0a 0%, #c41316 100%);
   --st-font-display: "Unbounded Variable", "Inter Variable", system-ui, sans-serif;
   --st-font-body: "Inter Variable", system-ui, sans-serif;
 
@@ -78,7 +83,7 @@
 
 .st-lead {
   text-align: center;
-  font-size: 0.8rem;
+  font-size: 1rem;
   line-height: 1.55;
 }
 
@@ -165,6 +170,9 @@
   color: #b0b0b0;
 }
 
+/* Text links and plain buttons get the same ring as the themed controls. */
+.start-theme a:focus-visible,
+.start-theme button:focus-visible,
 .st-option:focus-visible,
 .st-btn:focus-visible,
 .st-field:focus-visible,
@@ -220,6 +228,36 @@
   color: #e6e6e6;
 }
 
+/* In flight: keep the button's colours and show a spinner instead of looking unavailable. */
+.st-btn-primary[aria-busy="true"]:disabled {
+  cursor: progress;
+  background: var(--st-grad);
+  color: #ffffff;
+}
+
+.st-spinner {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  flex: none;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 999px;
+  animation: st-spin 0.7s linear infinite;
+}
+
+@keyframes st-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .st-spinner {
+    animation-duration: 2.4s;
+  }
+}
+
 .st-btn-secondary {
   border: 1px solid #f08a5d;
   background: #ffffff;
@@ -247,11 +285,11 @@
 }
 
 .st-btn-small {
-  min-height: 28px;
+  min-height: 32px;
   border-radius: 6px;
   padding: 0 0.85rem;
   font-family: var(--st-font-body);
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0;
   text-transform: none;
@@ -264,7 +302,7 @@
 .st-btn-small[aria-pressed="true"] {
   border-color: var(--st-red-border);
   background: var(--st-red-soft);
-  color: var(--st-red);
+  color: var(--st-red-on-soft);
 }
 
 /* ---------- inputs ---------- */
@@ -276,7 +314,8 @@
   border-radius: 6px;
   background: #ffffff;
   padding: 0 1.4rem;
-  font-size: 0.85rem;
+  /* 16px: iOS Safari zooms into any field with smaller text when it is focused. */
+  font-size: 1rem;
   color: var(--st-ink);
 }
 
@@ -285,9 +324,9 @@
   color: var(--st-muted);
 }
 
+/* The focus ring comes from the shared :focus-visible rule above; the border darkens too. */
 .st-field:focus {
   border-color: var(--st-ink);
-  outline: none;
 }
 
 .st-field[aria-invalid="true"] {
@@ -583,7 +622,7 @@
 
 .st-icon-btn:hover:not(:disabled) {
   background: var(--st-red-soft);
-  color: var(--st-red);
+  color: var(--st-red-on-soft);
 }
 
 .st-icon-btn:disabled {
@@ -607,7 +646,7 @@
 
 .st-label {
   display: block;
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;

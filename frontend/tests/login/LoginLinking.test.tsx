@@ -380,4 +380,99 @@ describe("Login linking", () => {
     );
     expect(createUserWithEmailAndPasswordMock).not.toHaveBeenCalled();
   });
+  it("puts a wrong-password error under the fields, marks them and clears it on typing", async () => {
+    isSignInWithEmailLinkMock.mockReturnValue(false);
+    signInWithEmailAndPasswordMock.mockRejectedValue({ code: "auth/invalid-credential" });
+    renderScreen(() => <Login />);
+
+    const emailField = screen.getByLabelText("Email");
+    const passwordField = screen.getByLabelText("Password");
+    fireEvent.input(emailField, { target: { value: "user@example.com" } });
+    fireEvent.input(passwordField, { target: { value: "wrong" } });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveAttribute("id", "auth-error");
+    expect(emailField).toHaveAttribute("aria-invalid", "true");
+    expect(passwordField).toHaveAttribute("aria-invalid", "true");
+    expect(passwordField).toHaveAttribute("aria-describedby", "auth-error");
+    // The message follows the password field, not the top of the card.
+    expect(passwordField.compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(document.activeElement).toBe(emailField);
+
+    fireEvent.input(passwordField, { target: { value: "right" } });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(passwordField).not.toHaveAttribute("aria-invalid");
+  });
+
+  it("keeps errors that are not about a field above the form", async () => {
+    isSignInWithEmailLinkMock.mockReturnValue(false);
+    signInWithPopupMock.mockRejectedValue({ code: "auth/popup-closed-by-user" });
+    renderScreen(() => <Login />);
+
+    fireEvent.click(screen.getByRole("button", { name: /Continue with Google/ }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert.compareDocumentPosition(screen.getByLabelText("Email")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByLabelText("Email")).not.toHaveAttribute("aria-invalid");
+  });
+
+  it("shows that sign-in is in progress", async () => {
+    isSignInWithEmailLinkMock.mockReturnValue(false);
+    signInWithEmailAndPasswordMock.mockReturnValue(new Promise(() => {}));
+    renderScreen(() => <Login />);
+
+    fireEvent.input(screen.getByLabelText("Email"), { target: { value: "user@example.com" } });
+    fireEvent.input(screen.getByLabelText("Password"), { target: { value: "secret123" } });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+
+    const button = await screen.findByRole("button", { name: "Signing in…" });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByText("Signing in…", { selector: "p" })).toBeInTheDocument();
+  });
+
+  it("is usable from the keyboard: the eye toggle is focusable, reset link follows the password", () => {
+    isSignInWithEmailLinkMock.mockReturnValue(false);
+    renderScreen(() => <Login />);
+
+    const toggle = screen.getByRole("button", { name: "Show password" });
+    expect(toggle).not.toHaveAttribute("tabindex");
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByLabelText("Password")).toHaveAttribute("type", "text");
+
+    const reset = screen.getByRole("button", { name: "Forgot password?" });
+    expect(
+      screen.getByLabelText("Password").compareDocumentPosition(reset) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("gives each screen its own title and a still illustration", () => {
+    isSignInWithEmailLinkMock.mockReturnValue(false);
+    document.title = "App";
+    const { unmount, container } = renderScreen(() => <Login />);
+    expect(document.title).toBe("Sign in to platform · StoryWalkers");
+    expect(container.querySelector("img")).toHaveAttribute("src", "/start/anim/ill1-still.webp");
+    unmount();
+    expect(document.title).toBe("App");
+
+    renderScreen(() => <Register />);
+    expect(document.title).toBe("Create account · StoryWalkers");
+  });
+  it("reports empty fields next to them without calling Firebase", async () => {
+    isSignInWithEmailLinkMock.mockReturnValue(false);
+    renderScreen(() => <Register />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Please enter your email first.");
+    expect(screen.getByLabelText("Email")).toHaveAttribute("aria-invalid", "true");
+
+    fireEvent.input(screen.getByLabelText("Email"), { target: { value: "new@example.com" } });
+    fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Please enter your password first.");
+    expect(screen.getByLabelText("Password")).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByLabelText("Email")).not.toHaveAttribute("aria-invalid");
+    expect(createUserWithEmailAndPasswordMock).not.toHaveBeenCalled();
+  });
 });

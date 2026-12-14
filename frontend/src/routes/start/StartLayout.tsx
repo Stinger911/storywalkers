@@ -212,6 +212,9 @@ const FORMAT_GIF: Record<string, string> = {
 export function Illustration(props: {
   step: StepperStep;
   format?: string | null;
+  /** A still frame (illN-still.webp, ~25 KB) instead of the ~0.7 MB animation: for screens where the
+   * picture is decoration, such as sign-in. Only ill1 has one so far. */
+  still?: boolean;
 }) {
   const index = () => ILLUSTRATION_INDEX[props.step];
   const [looping, setLooping] = createSignal(false);
@@ -241,41 +244,54 @@ export function Illustration(props: {
       aria-hidden="true"
     >
       <Show
-        when={!formatGif()}
+        when={!props.still}
         fallback={
           <img
             class="size-full object-cover"
-            src={`/start/anim/${formatGif()}.gif`}
+            src={`/start/anim/ill${index()}-still.webp`}
+            width="788"
+            height="342"
             alt=""
           />
         }
       >
         <Show
-          when={looping() && !reduced()}
+          when={!formatGif()}
           fallback={
-            // illN.gif has no loop extension: plays once and holds its last frame.
             <img
               class="size-full object-cover"
-              src={`/start/anim/ill${index()}.gif`}
+              src={`/start/anim/${formatGif()}.gif`}
               alt=""
-              onLoad={() => {
-                clearTimer();
-                if (!reduced())
-                  timer = window.setTimeout(
-                    () => setLooping(true),
-                    ONE_SHOT_MS,
-                  );
-              }}
-              onError={() => setLooping(true)}
             />
           }
         >
-          {/* illN_2.gif loops forever */}
-          <img
-            class="size-full object-cover"
-            src={`/start/anim/ill${index()}_2.gif`}
-            alt=""
-          />
+          <Show
+            when={looping() && !reduced()}
+            fallback={
+              // illN.gif has no loop extension: plays once and holds its last frame.
+              <img
+                class="size-full object-cover"
+                src={`/start/anim/ill${index()}.gif`}
+                alt=""
+                onLoad={() => {
+                  clearTimer();
+                  if (!reduced())
+                    timer = window.setTimeout(
+                      () => setLooping(true),
+                      ONE_SHOT_MS,
+                    );
+                }}
+                onError={() => setLooping(true)}
+              />
+            }
+          >
+            {/* illN_2.gif loops forever */}
+            <img
+              class="size-full object-cover"
+              src={`/start/anim/ill${index()}_2.gif`}
+              alt=""
+            />
+          </Show>
         </Show>
       </Show>
     </div>

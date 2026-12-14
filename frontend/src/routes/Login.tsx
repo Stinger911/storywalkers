@@ -1,4 +1,4 @@
-import { For, Show, createSignal, onMount, type JSX } from "solid-js";
+import { For, Show, createEffect, createSignal, onCleanup, onMount, type JSX } from "solid-js";
 import {
   GoogleAuthProvider,
   signInWithPopup,
@@ -62,7 +62,30 @@ function friendlyAuthError(
   }
 }
 
+/** Which field an auth error is about, so the message sits under it and the field is marked invalid. */
+type ErrorField = "email" | "password" | "both" | null;
+
+export function errorFieldFor(err: unknown): ErrorField {
+  switch ((err as { code?: string })?.code) {
+    case "auth/invalid-email":
+    case "auth/missing-email":
+    case "auth/email-already-in-use":
+      return "email";
+    case "auth/missing-password":
+    case "auth/weak-password":
+      return "password";
+    case "auth/invalid-credential":
+    case "auth/invalid-login-credentials":
+    case "auth/user-not-found":
+    case "auth/wrong-password":
+      return "both";
+    default:
+      return null;
+  }
+}
+
 type AuthMode = "sign-in" | "register";
+type AuthAction = "submit" | "link" | "google" | "reset";
 
 /** The Telegram button stays hidden until VITE_TELEGRAM_LOGIN=true (Telegram sign-in is not built yet). */
 const telegramLoginEnabled = () => import.meta.env.VITE_TELEGRAM_LOGIN === "true";
@@ -84,9 +107,40 @@ function AuthScreen(props: { mode: AuthMode }) {
   const [showPassword, setShowPassword] = createSignal(false);
   const [email, setEmail] = createSignal("");
   const [password, setPassword] = createSignal("");
-  const [busy, setBusy] = createSignal(false);
+  // The action in flight (null = idle): drives the disabled state and the busy label of its button.
+  const [action, setAction] = createSignal<AuthAction | null>(null);
+  const busy = () => action() !== null;
   const [info, setInfo] = createSignal<string | null>(null);
   const [error, setError] = createSignal<string | null>(null);
+  const [errorField, setErrorField] = createSignal<ErrorField>(null);
+  let emailInput: HTMLInputElement | undefined;
+  let passwordInput: HTMLInputElement | undefined;
+
+  const clearMessages = () => {
+    setError(null);
+    setErrorField(null);
+    setInfo(null);
+  };
+
+  /** Show an auth error next to the field it is about (or above the form) and move focus there. */
+  const fail = (err: unknown) => {
+    const field = errorFieldFor(err);
+    setError(friendlyAuthError(err, t));
+    setErrorField(field);
+    if (field === "email" || field === "both") emailInput?.focus();
+    else if (field === "password") passwordInput?.focus();
+  };
+  const fieldInvalid = (field: "email" | "password") =>
+    errorField() === field || errorField() === "both";
+
+  // Each screen gets its own tab title; restore the app's title when leaving.
+  const appTitle = document.title;
+  createEffect(() => {
+    document.title = `${isRegister() ? t("login.platformTitleRegister") : t("login.platformTitle")} · StoryWalkers`;
+  });
+  onCleanup(() => {
+    document.title = appTitle;
+  });
   const pendingPasswordStorageKey = "pendingPasswordForSignIn";
 
   const googleProvider = new GoogleAuthProvider();
@@ -97,24 +151,22 @@ function AuthScreen(props: { mode: AuthMode }) {
   });
 
   async function onEmailPasswordLogin() {
-    setError(null);
-    setInfo(null);
-    setBusy(true);
+    clearMessages();
+    setAction("submit");
     try {
       await signInWithEmailAndPassword(auth, email().trim(), password());
       setInfo(t("login.messages.signedIn"));
       await redirectIfLoggedIn();
     } catch (e) {
-      setError(friendlyAuthError(e, t));
+      fail(e);
     } finally {
-      setBusy(false);
+      setAction(null);
     }
   }
 
   async function onPasswordReset() {
-    setError(null);
-    setInfo(null);
-    setBusy(true);
+    clearMessages();
+    setAction("reset");
     try {
       const userEmail = email().trim();
       if (!userEmail) {
@@ -125,16 +177,15 @@ function AuthScreen(props: { mode: AuthMode }) {
       await sendPasswordResetEmail(auth, userEmail);
       setInfo(t("login.messages.passwordResetSent"));
     } catch (e) {
-      setError(friendlyAuthError(e, t));
+      fail(e);
     } finally {
-      setBusy(false);
+      setAction(null);
     }
   }
 
   async function onEmailPasswordRegister() {
-    setError(null);
-    setInfo(null);
-    setBusy(true);
+    clearMessages();
+    setAction("submit");
     try {
       const userEmail = email().trim();
       const userPassword = password();
@@ -165,31 +216,29 @@ function AuthScreen(props: { mode: AuthMode }) {
           // fall through
         }
       }
-      setError(friendlyAuthError(e, t));
+      fail(e);
     } finally {
-      setBusy(false);
+      setAction(null);
     }
   }
 
   async function onGoogleLogin() {
-    setError(null);
-    setInfo(null);
-    setBusy(true);
+    clearMessages();
+    setAction("google");
     try {
       await signInWithPopup(auth, googleProvider);
       setInfo(t("login.messages.googleSuccess"));
       await redirectIfLoggedIn();
     } catch (e) {
-      setError(friendlyAuthError(e, t));
+      fail(e);
     } finally {
-      setBusy(false);
+      setAction(null);
     }
   }
 
   async function onSendEmailLink() {
-    setError(null);
-    setInfo(null);
-    setBusy(true);
+    clearMessages();
+    setAction("link");
     try {
       const e = email().trim();
       if (!e)
@@ -205,9 +254,9 @@ function AuthScreen(props: { mode: AuthMode }) {
       window.localStorage.removeItem(pendingPasswordStorageKey);
       setInfo(t("login.messages.emailLinkSent"));
     } catch (e) {
-      setError(friendlyAuthError(e, t));
+      fail(e);
     } finally {
-      setBusy(false);
+      setAction(null);
     }
   }
 
@@ -250,10 +299,9 @@ function AuthScreen(props: { mode: AuthMode }) {
   }
 
   async function tryCompleteEmailLinkSignIn() {
-    setError(null);
-    setInfo(null);
+    clearMessages();
     if (!isSignInWithEmailLink(auth, window.location.href)) return;
-    setBusy(true);
+    setAction("link");
     try {
       const storedEmail = window.localStorage.getItem("emailForSignIn");
       const e = storedEmail || email().trim();
@@ -276,9 +324,9 @@ function AuthScreen(props: { mode: AuthMode }) {
       );
       await redirectIfLoggedIn();
     } catch (e) {
-      setError(friendlyAuthError(e, t));
+      fail(e);
     } finally {
-      setBusy(false);
+      setAction(null);
     }
   }
 
@@ -294,12 +342,24 @@ function AuthScreen(props: { mode: AuthMode }) {
 
   const submit: JSX.EventHandler<HTMLFormElement, SubmitEvent> = (e) => {
     e.preventDefault();
+    // Empty fields are reported next to the field without a round trip to Firebase.
+    if (!email().trim()) return fail({ code: "auth/missing-email" });
+    if (!password()) return fail({ code: "auth/missing-password" });
     void (isRegister() ? onEmailPasswordRegister() : onEmailPasswordLogin());
   };
 
+  const fieldError = (field: "email" | "password") => (
+    <Show when={error() && (field === "email" ? errorField() === "email" : errorField() === "password" || errorField() === "both")}>
+      <StartError id="auth-error">{error()}</StartError>
+    </Show>
+  );
+
+  const textLink =
+    "inline-flex min-h-[44px] cursor-pointer items-center px-2 text-sm font-semibold hover:underline disabled:opacity-50";
+
   return (
     <StartPage>
-      <Illustration step="channel" />
+      <Illustration step="channel" still />
 
       <div class="space-y-2">
         <h1 class="st-heading">
@@ -311,87 +371,126 @@ function AuthScreen(props: { mode: AuthMode }) {
       </div>
 
       <Show when={info()}>
-        <div role="status" class="st-notice text-center text-xs leading-5">
+        <div role="status" class="st-notice text-center text-sm leading-6">
           {info()}
         </div>
       </Show>
 
-      <Show when={error()}>
-        <StartError>{error()}</StartError>
+      {/* Errors that are not about one field (Google popup, network, profile) stay above the form. */}
+      <Show when={error() && !errorField()}>
+        <StartError id="auth-error">{error()}</StartError>
       </Show>
 
-      <form class="space-y-4" onSubmit={submit} novalidate>
+      <form class="space-y-4" onSubmit={submit} aria-busy={busy()} novalidate>
         <div class="space-y-2">
           <label class="st-label" for="email">
             {t("login.emailLabel")}
           </label>
           <StartInput
+            ref={emailInput}
             id="email"
             type="email"
             placeholder={t("login.emailPlaceholder")}
             value={email()}
-            onInput={(e) => setEmail(e.currentTarget.value)}
+            onInput={(e) => {
+              setEmail(e.currentTarget.value);
+              if (fieldInvalid("email")) clearMessages();
+            }}
             autocomplete="email"
+            aria-invalid={fieldInvalid("email") ? "true" : undefined}
+            aria-describedby={fieldInvalid("email") ? "auth-error" : undefined}
           />
+          {fieldError("email")}
         </div>
 
         <div class="space-y-2">
-          <div class="flex items-center justify-between gap-3">
-            <label class="st-label" for="password">
-              {t("login.passwordLabel")}
-            </label>
-            <Show when={!isRegister()}>
-              <button
-                type="button"
-                class="cursor-pointer text-xs font-semibold text-[var(--st-red)] hover:underline disabled:opacity-50"
-                disabled={busy()}
-                onClick={onPasswordReset}
-              >
-                {t("login.forgotPassword")}
-              </button>
-            </Show>
-          </div>
+          <label class="st-label" for="password">
+            {t("login.passwordLabel")}
+          </label>
           <div class="relative">
             <StartInput
+              ref={passwordInput}
               id="password"
               type={showPassword() ? "text" : "password"}
               class="pr-14"
               placeholder={t("login.passwordPlaceholder")}
               value={password()}
-              onInput={(e) => setPassword(e.currentTarget.value)}
+              onInput={(e) => {
+                setPassword(e.currentTarget.value);
+                if (fieldInvalid("password")) clearMessages();
+              }}
               autocomplete={isRegister() ? "new-password" : "current-password"}
+              aria-invalid={fieldInvalid("password") ? "true" : undefined}
+              aria-describedby={fieldInvalid("password") ? "auth-error" : undefined}
             />
             <button
               type="button"
               onClick={() => setShowPassword((v) => !v)}
               class="st-icon-btn absolute right-3 top-1/2 -translate-y-1/2"
-              tabindex="-1"
               aria-label={t("login.showPassword")}
               aria-pressed={showPassword()}
             >
-              <Icon name={showPassword() ? "visibility_off" : "visibility"} class="text-base" />
+              <Icon name={showPassword() ? "visibility_off" : "visibility"} class="text-lg" />
             </button>
           </div>
+          {fieldError("password")}
+          <Show when={!isRegister()}>
+            <div class="flex justify-end">
+              <button
+                type="button"
+                class={`${textLink} -mr-2 text-[var(--st-red)]`}
+                disabled={busy()}
+                onClick={onPasswordReset}
+              >
+                {t("login.forgotPassword")}
+              </button>
+            </div>
+          </Show>
         </div>
 
-        <div class="flex flex-col items-center gap-3 pt-1">
-          <StartButton type="submit" class="w-full sm:w-auto" disabled={busy()}>
-            {isRegister() ? t("login.createAccount") : t("login.signInPassword")}
+        <div class="flex flex-col items-center gap-1 pt-1">
+          <StartButton
+            type="submit"
+            class="w-full gap-3 sm:w-auto"
+            disabled={busy()}
+            aria-busy={action() === "submit"}
+          >
+            <Show
+              when={action() === "submit"}
+              fallback={isRegister() ? t("login.createAccount") : t("login.signInPassword")}
+            >
+              <span class="st-spinner" aria-hidden="true" />
+              {isRegister() ? t("login.creatingAccount") : t("login.signingIn")}
+            </Show>
           </StartButton>
           <Show when={!isRegister()}>
             <button
               type="button"
-              class="cursor-pointer text-xs font-semibold text-[var(--st-muted)] hover:text-[var(--st-red)] hover:underline disabled:opacity-50"
+              class={`${textLink} gap-2 text-[var(--st-muted)] hover:text-[var(--st-red)]`}
               disabled={busy()}
               onClick={onSendEmailLink}
             >
-              {t("login.sendLink")}
+              <Show when={action() === "link"} fallback={t("login.sendLink")}>
+                <span class="st-spinner" aria-hidden="true" />
+                {t("login.sendingLink")}
+              </Show>
             </button>
           </Show>
         </div>
+
+        {/* Screen readers hear the in-flight state; the button label alone is not announced. */}
+        <p class="sr-only" aria-live="polite">
+          {action() === "submit"
+            ? isRegister()
+              ? t("login.creatingAccount")
+              : t("login.signingIn")
+            : action() === "link"
+              ? t("login.sendingLink")
+              : ""}
+        </p>
       </form>
 
-      <div class="flex items-center gap-3 text-[0.65rem] uppercase tracking-[0.1em] text-[var(--st-muted)]">
+      <div class="flex items-center gap-3 text-xs uppercase tracking-[0.1em] text-[var(--st-muted)]">
         <span class="h-px flex-1 bg-[var(--st-line)]" />
         {t("login.or")}
         <span class="h-px flex-1 bg-[var(--st-line)]" />
@@ -413,7 +512,7 @@ function AuthScreen(props: { mode: AuthMode }) {
             class="st-option"
             disabled={busy()}
             onClick={() => {
-              setError(null);
+              clearMessages();
               setInfo(`${t("login.telegramTitle")}: ${t("login.telegramSoon")}`);
             }}
           >
@@ -422,11 +521,8 @@ function AuthScreen(props: { mode: AuthMode }) {
         </Show>
       </div>
 
-      <p class="text-center text-sm">
-        <a
-          href={isRegister() ? "/login" : "/register"}
-          class="font-semibold text-[var(--st-red)] hover:underline"
-        >
+      <p class="text-center">
+        <a href={isRegister() ? "/login" : "/register"} class={`${textLink} text-[var(--st-red)]`}>
           {isRegister() ? t("login.switchToSignIn") : t("login.switchToSignUp")}
         </a>
       </p>

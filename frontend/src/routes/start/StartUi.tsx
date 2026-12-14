@@ -46,11 +46,12 @@ export function StartCheckbox(props: JSX.InputHTMLAttributes<HTMLInputElement>) 
   return <input type="checkbox" class={cn("st-check", local.class)} {...others} />;
 }
 
-export function StartError(props: { children: JSX.Element }) {
+export function StartError(props: { children: JSX.Element; id?: string }) {
   return (
     <div
+      id={props.id}
       role="alert"
-      class="rounded-md border border-[var(--st-red-border)] bg-[var(--st-red-soft)] px-4 py-3 text-center text-xs text-[var(--st-red)]"
+      class="rounded-md border border-[var(--st-red-border)] bg-[var(--st-red-soft)] px-4 py-3 text-center text-sm text-[var(--st-red-on-soft)]"
     >
       {props.children}
     </div>

@@ -54,6 +54,15 @@ tags.
   alternatives. Registration has its own screen at `/register` (also `/signup`)
   that can be linked to directly; the funnel's "Register" button opens it. The
   Telegram button is hidden until `VITE_TELEGRAM_LOGIN=true`.
+- Accessibility pass on sign-in/registration and the shared onboarding theme:
+  grey text and the button gradient now meet 4.5:1 contrast, red text on pink
+  backgrounds uses a darker red, inputs use 16px text (no iOS zoom on focus) and
+  show the focus ring, labels/lead/small buttons are larger. Auth errors appear
+  under the field they are about and mark it invalid; empty fields are caught
+  before calling Firebase; buttons show a spinner while signing in; the
+  show-password toggle is reachable by keyboard; "Forgot password?" follows the
+  password field; text links are 44px tall; each screen sets its own page title;
+  sign-in shows a 25 KB still illustration instead of the ~0.7 MB animation.
 - A free "first hundred" checkout activates access at once. The payment page then
   links to the dashboard and keeps the Boosty link for the community payment.
 - The "first hundred" limit counts active students only.

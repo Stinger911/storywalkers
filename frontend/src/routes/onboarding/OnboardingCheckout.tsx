@@ -376,7 +376,7 @@ export function OnboardingCheckout() {
         <Show when={error()}>
           <div
             role="alert"
-            class="rounded-md border border-[var(--st-red-border)] bg-[var(--st-red-soft)] px-4 py-3 text-center text-xs text-[var(--st-red)]"
+            class="rounded-md border border-[var(--st-red-border)] bg-[var(--st-red-soft)] px-4 py-3 text-center text-sm text-[var(--st-red-on-soft)]"
           >
             {error()}
           </div>
