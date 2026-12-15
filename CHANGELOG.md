@@ -63,9 +63,10 @@ tags.
   show-password toggle is reachable by keyboard; "Forgot password?" follows the
   password field; text links are 44px tall; each screen sets its own page title;
   sign-in shows a 25 KB still illustration instead of the ~0.7 MB animation.
-- The topic-step format illustrations (live, talking head, voiceover) are rebuilt
-  from the main topic animation: same 788×342 scene, motion, timing and palette,
-  with format icons in the floating cards (`design/format-gifs/build.sh`).
+- The topic-step format illustrations (live, talking head, voiceover) are redrawn
+  in the main illustrations' style: 788×342, their 4 colours and the same girl,
+  with a 6 s loop that dissolves between scenes (`design/format-gifs/build.sh`).
+  They are also smaller: 532, 153 and 31 KB.
 - A free "first hundred" checkout activates access at once. The payment page then
   links to the dashboard and keeps the Boosty link for the community payment.
 - The "first hundred" limit counts active students only.

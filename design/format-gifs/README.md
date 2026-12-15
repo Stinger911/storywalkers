@@ -1,36 +1,38 @@
 # Format illustrations (topic step)
 
-`frontend/public/start/anim/{talking_head,no_face,dynaic_shooting}.gif` replace the topic-step
-illustration once a video format is picked (live, talking head, voiceover). They are built from
-`ill2_2.gif` so they match the ten main illustrations exactly:
+`frontend/public/start/anim/{dynaic_shooting,talking_head,no_face}.gif` replace the topic-step
+illustration once a video format is picked (live, talking head, voiceover). They are the original
+format scenes redrawn in the style of the ten main illustrations (`ill*.gif`):
 
-- same scene, frames, motion and timing as `ill2_2.gif` (788×342, 181 frames, 30/40 ms delays, loops)
-- same colours as `ill2_2.gif` (it only uses 4: white, black, grey, red); only the six floating
-  cards change
-- each card's old icon is replaced by a format icon that follows the card's own per-frame movement
-  (tracked with OpenCV ECC); the girl's hair stays in front of the cards
+- 788×342, the same 4 colours as the main set (white, black, grey anti-aliasing, red `#F90606`)
+- the same girl (black bun, black top), thin ink, lots of white
+- a 6 s loop: each scene holds, then dissolves into the next in 0.35 s (5 blend frames; the
+  blends use exact mixes of the 4 colours, no dithering)
 
-Icons come from the sheets here (`icons_<name>.webp`, lossless, 3×2 grid, generated in the scene's ink style;
-order: top row left→right, then bottom row → cards landscape, gamepad, dumbbell, camera, chart, cat).
+Key frames in `keys/`:
 
-## Size
-
-Two lossless steps keep the files small:
-
-- icons move rigidly, snapped to whole pixels and 1° steps (`snap()`), so they don't re-sample and
-  flicker every frame;
-- `gifsicle -O3` stores only each frame's changed pixels and a 4-colour table instead of 256.
-
-Lossy GIF compression (`gifsicle --lossy`) does nothing on a 4-colour image, and animated WebP came
-out larger. What's left is the scene's own motion; halving the frame rate would cut about a third
-more, but the format GIF replaces `ill2_2` in the same box, so it would visibly play choppier.
+- `dynaic_shooting`: 4 scenes (gimbal in the mountains, snowboard with an action camera, city
+  selfie, tripod at a viewpoint)
+- `talking_head`: one desk, 4 poses (talking, eyes closed, hand gesture, smiling)
+- `no_face`: one desk, 5 states of the player (timer 00:02 → 00:10, waveform, progress)
 
 ## Rebuild
 
-After changing a sheet or `ill2_2.gif` (needs `gifsicle` and `uv`):
+After changing a key frame or the timing (needs `gifsicle` and `uv`):
 
     design/format-gifs/build.sh
 
-It checks that every output has `ill2_2`'s frame count, delays, loop and colours, decodes to exactly
-its unoptimized render, and that nothing below the cards (the desk) changed; it exits non-zero
-otherwise.
+`assemble.py` checks that every optimized GIF decodes to exactly its frames, delays and loop.
+
+## Where the key frames come from
+
+The scenes were redrawn with an image model from the previous GIFs' frames, with `ill2_2` / `ill4_2`
+frames as style references. `make_keys.py` turned those full-size redraws (not kept here, ~1 MB each)
+into `keys/`:
+
+- it fits each redraw to the 788×342 frame and maps it to the 4 colours;
+- for `talking_head` it aligns each pose to the first one and takes only the girl, so the desk
+  never changes;
+- for `no_face` it draws the waveform, timer and progress bar.
+
+To change a scene, edit or replace its key frame (any 788×342 PNG in those 4 colours) and rebuild.
