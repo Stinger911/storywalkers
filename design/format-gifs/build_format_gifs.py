@@ -30,6 +30,7 @@ CARDS = {
 INNER_MARGIN = 3      # px kept inside the card outline when blanking the old icon
 ICON_PAD = 4          # extra px between the new icon and the card outline
 SEARCH = 16           # window margin around a card for tracking
+ANGLE_STEP = 1.0      # degrees; icon rotation is snapped to this (see snap())
 
 
 def load_gif(path):
@@ -162,6 +163,20 @@ def card_frame(rect):
     return R, iw, ih
 
 
+def snap(A, iw, ih):
+    """Card-local -> frame affine, snapped to a rigid motion with the card centre on whole pixels and
+    the angle on ANGLE_STEP. The scene's cards drift slowly, so the exact warp re-samples the icon
+    every frame and its edge pixels flicker, which costs GIF bytes; snapped, the icon's pixels only
+    change when the card has moved a whole pixel (<= 0.5 px off its outline: invisible)."""
+    ang = np.degrees(np.arctan2(A[1, 0], A[0, 0]))
+    ang = np.radians(round(ang / ANGLE_STEP) * ANGLE_STEP)
+    c, s = np.cos(ang), np.sin(ang)
+    centre = A[:2, :2] @ [iw / 2, ih / 2] + A[:2, 2]
+    centre = np.round(centre)
+    lin = np.array([[c, -s], [s, c]])
+    return np.hstack([lin, (centre - lin @ [iw / 2, ih / 2])[:, None]]).astype(np.float32)
+
+
 def fit_icon(icon, w, h):
     ih, iw = icon.shape[:2]
     s = min(w / iw, h / ih)
@@ -189,7 +204,9 @@ def main():
         d = tracks[k][:, :, 2]
         report[k] = {"rect": [list(map(float, r[0])), list(map(float, r[1])), float(r[2])],
                      "ecc_failures": fails, "dx": [float(d[:, 0].min()), float(d[:, 0].max())],
-                     "dy": [float(d[:, 1].min()), float(d[:, 1].max())]}
+                     "dy": [float(d[:, 1].min()), float(d[:, 1].max())],
+                     "rot_deg": [float(np.degrees(np.arctan2(tracks[k][:, 1, 0], tracks[k][:, 0, 0])).min()),
+                                 float(np.degrees(np.arctan2(tracks[k][:, 1, 0], tracks[k][:, 0, 0])).max())]}
     print(json.dumps(report, indent=1))
     dbg = frames[0].copy()
     for r in rects.values():
@@ -199,9 +216,6 @@ def main():
     # Interior of each card in frame-0 coordinates: an axis-aligned patch in the card's own frame.
     palimg = Image.new("P", (1, 1))
     palimg.putpalette(palsrc.getpalette())
-    # ill2_2's own 256-colour palette as a 16x16 image for ffmpeg's paletteuse.
-    pal = np.array(palsrc.getpalette()[:768], np.uint8).reshape(16, 16, 3)
-    Image.fromarray(pal).save(OUT / "palette.png")
 
     for name in ("talking_head", "no_face", "dynaic_shooting"):
         icons = icons_from_sheet(SHEETS / f"icons_{name}.webp")
@@ -220,8 +234,7 @@ def main():
             for (k, rect), icon in zip(rects.items(), icons):
                 R, iw, ih = card_frame(rect)
                 # card-local (0..iw, 0..ih) -> frame 0 -> frame t
-                A = np.vstack([tracks[k][t], [0, 0, 1]]) @ np.vstack([R, [0, 0, 1]])
-                A = A[:2]
+                A = snap(np.vstack([tracks[k][t], [0, 0, 1]]) @ np.vstack([R, [0, 0, 1]]), iw, ih)
                 blank = np.full((ih, iw), 255, np.uint8)
                 m = cv2.warpAffine(blank, A, (W, H), flags=cv2.INTER_LINEAR, borderValue=0)
                 f[(m > 128) & ~girl] = 255
@@ -233,16 +246,9 @@ def main():
                 warped[girl] = 255
                 f = np.minimum(f, warped)
             out_frames.append(Image.fromarray(f).quantize(palette=palimg, dither=Image.Dither.NONE))
-        # Frames + timings for ffmpeg, which writes much smaller GIFs (changed rectangles only).
-        fdir = OUT / f"{name}_frames"
-        fdir.mkdir(exist_ok=True)
-        lines = []
-        for i, (fr, d) in enumerate(zip(out_frames, durations)):
-            fr.convert("RGB").save(fdir / f"{i:04d}.png")
-            lines += [f"file '{fdir}/{i:04d}.png'", f"duration {d / 1000:.3f}"]
-        lines.append(f"file '{fdir}/{len(out_frames) - 1:04d}.png'")
-        (OUT / f"{name}.concat").write_text("\n".join(lines) + "\n")
-        dst = OUT / f"{name}_pil.gif"
+        # Plain full frames; build.sh runs gifsicle -O3, which crops each frame to its changed area,
+        # makes unchanged pixels transparent and shrinks the colour table to the 4 colours used.
+        dst = OUT / f"{name}.gif"
         out_frames[0].save(dst, save_all=True, append_images=out_frames[1:], duration=durations,
                            loop=0, disposal=1, optimize=False)
         Image.fromarray(np.array(out_frames[0].convert("RGB"))).save(OUT / f"{name}_f0.png")
