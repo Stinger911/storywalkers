@@ -629,27 +629,35 @@ def _student_course_payload(
     }
 
 
+def _requires_telegram(data: dict[str, Any]) -> bool:
+    """The expert consultation happens in Telegram, so only the expert track
+    (students who already had a channel) must leave a handle."""
+    onboarding = data.get("youtubeOnboarding")
+    return isinstance(onboarding, dict) and onboarding.get("track") == "expert"
+
+
 def _is_profile_complete(data: dict[str, Any]) -> bool:
     profile_form = data.get("profileForm")
     if not isinstance(profile_form, dict):
         return False
-    if (
-        isinstance(profile_form.get("submitted"), bool)
-        and profile_form.get("submitted")
-        and _sanitize_optional_text(profile_form.get("telegram"))
+    if _requires_telegram(data) and not _sanitize_optional_text(
+        profile_form.get("telegram")
+    ):
+        return False
+    if isinstance(profile_form.get("submitted"), bool) and profile_form.get(
+        "submitted"
     ):
         return True
     return bool(
-        (
-            _sanitize_optional_text(profile_form.get("aboutMe"))
-            or _sanitize_optional_text(profile_form.get("notes"))
-        )
-        and _sanitize_optional_text(profile_form.get("telegram"))
+        _sanitize_optional_text(profile_form.get("aboutMe"))
+        or _sanitize_optional_text(profile_form.get("notes"))
     )
 
 
-def _validate_submitted_profile_or_400(profile_form: dict[str, Any]) -> None:
-    if not profile_form.get("submitted"):
+def _validate_submitted_profile_or_400(
+    profile_form: dict[str, Any], *, require_telegram: bool
+) -> None:
+    if not profile_form.get("submitted") or not require_telegram:
         return
     if _sanitize_optional_text(profile_form.get("telegram")):
         return
@@ -758,7 +766,10 @@ async def patch_me(
             else None,
             payload.profileForm or ProfileFormModel(),
         )
-        _validate_submitted_profile_or_400(updates["profileForm"])
+        _validate_submitted_profile_or_400(
+            updates["profileForm"],
+            require_telegram=_requires_telegram({**current, **updates}),
+        )
         first_name = _sanitize_optional_text(updates["profileForm"].get("firstName"))
         last_name = _sanitize_optional_text(updates["profileForm"].get("lastName"))
         updates["displayName"] = " ".join(

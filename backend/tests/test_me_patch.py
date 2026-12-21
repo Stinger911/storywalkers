@@ -258,11 +258,13 @@ def test_patch_me_updates_onboarding_fields(monkeypatch):
 
 
 def test_patch_me_rejects_submitted_profile_without_telegram(monkeypatch):
+    # The expert track promises a consultation, and it happens in Telegram.
     users = {
         "u1": {
             "displayName": "User One",
             "email": "u1@example.com",
             "profileForm": {},
+            "youtubeOnboarding": {"hasChannel": True, "track": "expert"},
         }
     }
     fake_db = FakeFirestore(users)
@@ -287,6 +289,49 @@ def test_patch_me_rejects_submitted_profile_without_telegram(monkeypatch):
     )
 
     app.dependency_overrides.clear()
+
+
+def test_patch_me_accepts_submitted_profile_without_telegram_off_expert_track(
+    monkeypatch,
+):
+    users = {
+        "u1": {
+            "displayName": "User One",
+            "email": "u1@example.com",
+            "profileForm": {},
+            "youtubeOnboarding": {"hasChannel": False, "track": "self_serve"},
+        }
+    }
+    fake_db = FakeFirestore(users)
+    monkeypatch.setattr(auth, "get_firestore_client", lambda: fake_db)
+    app.dependency_overrides[auth_deps.get_current_user] = _override_user
+    client = TestClient(app)
+
+    response = client.patch(
+        "/api/me",
+        json={
+            "profileForm": {
+                "aboutMe": "About me",
+                "submitted": True,
+                "telegram": None,
+            }
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["profileForm"]["submitted"] is True
+    assert users["u1"]["profileForm"]["telegram"] is None
+
+    app.dependency_overrides.clear()
+
+
+def test_profile_complete_needs_telegram_only_on_expert_track():
+    profile = {"profileForm": {"submitted": True, "telegram": None}}
+    assert auth._is_profile_complete(profile) is True
+    expert = {**profile, "youtubeOnboarding": {"track": "expert"}}
+    assert auth._is_profile_complete(expert) is False
+    expert["profileForm"] = {"submitted": True, "telegram": "@alice"}
+    assert auth._is_profile_complete(expert) is True
 
 
 def test_patch_me_clears_display_name_when_profile_names_are_removed(monkeypatch):

@@ -166,17 +166,49 @@ describe("OnboardingProfile", () => {
     });
   });
 
-  it("requires telegram before saving", async () => {
+  it("requires telegram on the expert track, where the consultation happens", async () => {
+    setMeState(makeMe({ youtubeOnboarding: { hasChannel: true, track: "expert" } }));
     render(() => (
       <I18nProvider>
         <OnboardingProfile />
       </I18nProvider>
     ));
 
+    expect(
+      screen.getByText(
+        "Your consultation with an expert happens in Telegram. Without your handle we can't get in touch with you.",
+      ),
+    ).toBeInTheDocument();
+
     fireEvent.click(screen.getByRole("button", { name: "Save profile" }));
 
     expect(patchMeMock).not.toHaveBeenCalled();
     expect(screen.getByText("Telegram is required.")).toBeInTheDocument();
+  });
+
+  it("saves without telegram on the self-serve track", async () => {
+    patchMeMock.mockResolvedValue({});
+    setMeState(makeMe({ youtubeOnboarding: { hasChannel: false, track: "self_serve" } }));
+    render(() => (
+      <I18nProvider>
+        <OnboardingProfile />
+      </I18nProvider>
+    ));
+
+    expect(screen.getByLabelText(TELEGRAM_LABEL)).not.toBeRequired();
+    expect(screen.queryByText("*")).not.toBeInTheDocument();
+    expect(screen.queryByText(/consultation with an expert/)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Save profile" }));
+
+    await waitFor(() => {
+      expect(patchMeMock).toHaveBeenCalledWith(
+        expect.objectContaining({
+          profileForm: expect.objectContaining({ submitted: true, telegram: null }),
+        }),
+      );
+    });
+    expect(screen.queryByText("Telegram is required.")).not.toBeInTheDocument();
   });
 
   it("hydrates profile fields when auth data arrives after initial render", async () => {
@@ -279,7 +311,8 @@ describe("OnboardingProfile", () => {
     ).toBeInTheDocument();
   });
 
-  it("marks telegram as a required field", () => {
+  it("marks telegram as a required field on the expert track", () => {
+    setMeState(makeMe({ youtubeOnboarding: { hasChannel: true, track: "expert" } }));
     render(() => (
       <I18nProvider>
         <OnboardingProfile />
