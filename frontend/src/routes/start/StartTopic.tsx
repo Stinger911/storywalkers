@@ -98,7 +98,9 @@ export function StartTopic() {
       step="topic"
       draft={draft()}
       title={t("start.topic.title")}
-      subtitle={t("start.topic.question")}
+      subtitle={
+        draft().hasChannel === true ? t("start.topic.subtitle") : t("start.topic.question")
+      }
     >
       <StartSelect
         options={topicOptions()}

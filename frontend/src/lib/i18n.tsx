@@ -103,6 +103,7 @@ type StartSection = {
     monetizationNo: string;
     milestoneQuestion: string;
     milestoneBelowThousand: string;
+    monetizationNotYet: string;
     recommended: string;
     next: string;
     back: string;
@@ -516,6 +517,7 @@ type RawDictionary = {
         telegramLabel: string;
         telegramPlaceholder: string;
         telegramHelp: string;
+        telegramConsultation: string;
         telegramRequired: string;
         telegramPhoneError: string;
         socialLinksLabel: string;
@@ -647,7 +649,7 @@ const dictionaries: Record<Locale, RawDictionary> = {
       topic: {
         title: "Pick your topic and format",
         subtitle:
-          "We cannot detect them from the link yet, so please answer these two questions.",
+          "Unfortunately, we can't tell your channel's topic from the link yet, so please pick it yourself.",
         question:
           "Which topic would you like to work in? Nothing is locked in - you can change it later.",
         hint: "Pick the closest one.",
@@ -672,6 +674,8 @@ const dictionaries: Record<Locale, RawDictionary> = {
         milestoneQuestion: "Pick the goal you want to reach next.",
         milestoneBelowThousand:
           "Your next goal is the monetization threshold: 1000 subscribers and 4000 watch hours.",
+        monetizationNotYet:
+          "You already have 1000 subscribers, so the first main requirement for monetization is met. All that's left is 4000 watch hours. That makes it your most relevant goal right now, and we want to help you reach it.",
         recommended: "Recommended",
         next: "Continue",
         back: "Back",
@@ -1118,6 +1122,8 @@ const dictionaries: Record<Locale, RawDictionary> = {
           telegramPlaceholder: "@username",
           telegramHelp:
             "We add “@” automatically for Telegram handles. Phone numbers are not accepted here.",
+          telegramConsultation:
+            "Your consultation with an expert happens in Telegram. Without your handle we can't get in touch with you.",
           telegramRequired: "Telegram is required.",
           telegramPhoneError: "Telegram must be a handle, not a phone number.",
           socialLinksLabel: "Social links",
@@ -1250,7 +1256,7 @@ const dictionaries: Record<Locale, RawDictionary> = {
       topic: {
         title: "Выберите тематику и формат",
         subtitle:
-          "К сожалению, по ссылке мы их пока не определяем — ответьте, пожалуйста, на два вопроса.",
+          "К сожалению, мы пока не умеем сами определять тематику канала, поэтому выберите её, пожалуйста, самостоятельно.",
         question:
           "Выберите, какой тематикой вам хотелось бы заниматься в ютубе. Выбор ни к чему не обязывает, вы можете потом его поменять.",
         hint: "Выберите самую близкую.",
@@ -1276,6 +1282,8 @@ const dictionaries: Record<Locale, RawDictionary> = {
           "Выберите, какую цель вы бы хотели поставить для себя следующей.",
         milestoneBelowThousand:
           "Ваша следующая цель — порог монетизации: 1000 подписчиков и 4000 часов просмотра.",
+        monetizationNotYet:
+          "Вы уже набрали 1000 подписчиков — первое основное условие монетизации выполнено. Осталось набрать 4000 часов просмотра. Поэтому сейчас это самая актуальная для вас цель, и мы хотим помочь вам её достичь.",
         recommended: "Рекомендуем",
         next: "Продолжить",
         back: "Назад",
@@ -1726,6 +1734,8 @@ const dictionaries: Record<Locale, RawDictionary> = {
           telegramPlaceholder: "@username",
           telegramHelp:
             "Для Telegram-хэндла символ “@” добавляется автоматически. Номер телефона сюда вводить нельзя.",
+          telegramConsultation:
+            "Консультация с экспертом проходит в Telegram. Без вашего ника мы не сможем с вами связаться.",
           telegramRequired: "Поле Telegram обязательно.",
           telegramPhoneError:
             "Telegram должен быть хэндлом, а не номером телефона.",

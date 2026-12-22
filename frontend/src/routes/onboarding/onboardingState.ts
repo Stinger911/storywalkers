@@ -7,11 +7,19 @@ export function onboardingPath(step: OnboardingStep): string {
   return step === "start" ? "/start" : `/onboarding/${step}`;
 }
 
+/**
+ * Telegram is where the expert consultation happens, so only students handed
+ * to an expert (they already had a channel) must leave a handle.
+ */
+export function requiresTelegram(me: MeProfile): boolean {
+  return isExpertTrack(me);
+}
+
 export function isProfileComplete(me: MeProfile): boolean {
   const profile = me.profileForm;
   if (!profile) return false;
   const hasTelegram = Boolean((profile.telegram || "").trim());
-  if (!hasTelegram) return false;
+  if (requiresTelegram(me) && !hasTelegram) return false;
   return Boolean(profile.submitted || (profile.aboutMe || profile.notes || "").trim());
 }
 

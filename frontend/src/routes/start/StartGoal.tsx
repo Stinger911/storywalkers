@@ -134,6 +134,10 @@ export function StartGoal() {
           <p class="st-lead">{t("start.goal.milestoneBelowThousand")}</p>
         </Show>
 
+        <Show when={asksMonetization() && draft().monetizationEnabled === false}>
+          <p class="st-lead">{t("start.goal.monetizationNotYet")}</p>
+        </Show>
+
         <Show when={milestones().length > 0}>
           <p class="st-lead">{t("start.goal.milestoneQuestion")}</p>
           <div class="grid gap-4 sm:grid-cols-2">

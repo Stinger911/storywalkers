@@ -7,6 +7,7 @@ import {
   isExpertTrack,
   isOnboardingIncomplete,
   isProfileComplete,
+  requiresTelegram,
 } from "../../src/routes/onboarding/onboardingState";
 
 function baseMe(): MeProfile {
@@ -121,7 +122,7 @@ describe("onboardingState", () => {
     ).toBe(true);
   });
 
-  it("treats submitted profile without telegram as incomplete", () => {
+  it("treats a submitted profile without telegram as complete off the expert track", () => {
     expect(
       isProfileComplete({
         ...baseMe(),
@@ -131,7 +132,24 @@ describe("onboardingState", () => {
           telegram: null,
         },
       }),
-    ).toBe(false);
+    ).toBe(true);
+  });
+
+  it("requires telegram on the expert track", () => {
+    const expert: MeProfile = {
+      ...baseMe(),
+      youtubeOnboarding: { hasChannel: true, track: "expert" },
+      profileForm: { ...baseMe().profileForm, submitted: true, telegram: null },
+    };
+    expect(requiresTelegram(expert)).toBe(true);
+    expect(isProfileComplete(expert)).toBe(false);
+    expect(
+      isProfileComplete({
+        ...expert,
+        profileForm: { ...expert.profileForm!, telegram: "@alice" },
+      }),
+    ).toBe(true);
+    expect(requiresTelegram(baseMe())).toBe(false);
   });
 
   it("routes the expert track past course selection and checkout", () => {

@@ -48,6 +48,12 @@ tags.
 
 ### Changed
 
+- Telegram is required in the profile only on the expert track, where the
+  consultation happens in Telegram; the field says so. Everyone else may leave
+  it empty (frontend and `PATCH /api/me`).
+- Funnel copy: channel owners are told to pick their channel's topic
+  themselves, and a channel with 1000+ subscribers that is not monetized yet
+  gets a note that only the 4000 watch hours are left.
 - New design for onboarding, sign-in, blocked, profile, expert and payment
   screens, with self-hosted fonts.
 - Simpler sign-in screen: email and password, with an email link and Google as

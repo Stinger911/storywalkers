@@ -7,7 +7,7 @@ import type { MeProfile, PatchMePayload } from "../../lib/auth";
 import { useI18n } from "../../lib/i18n";
 import { ButtonRow, StartButton, StartError, StartInput } from "../start/StartUi";
 import { OnboardingLayout } from "./OnboardingLayout";
-import { hasSelectedContent, onboardingPath } from "./onboardingState";
+import { hasSelectedContent, onboardingPath, requiresTelegram } from "./onboardingState";
 
 const PHONE_LIKE_RE = /^[0-9+\-\s()]+$/;
 
@@ -74,6 +74,12 @@ export function OnboardingProfile() {
     setHydratedFromProfile(true);
   });
 
+  // Only the expert track promises a consultation, and it happens in Telegram.
+  const telegramRequired = () => {
+    const me = auth.me();
+    return Boolean(me && requiresTelegram(me));
+  };
+
   const cleanedSocialLinks = () =>
     socialLinks()
       .map((value) => value.trim())
@@ -81,7 +87,7 @@ export function OnboardingProfile() {
 
   const validate = () => {
     const telegramValue = telegram().trim();
-    if (!telegramValue) {
+    if (telegramRequired() && !telegramValue) {
       return t("student.onboarding.profile.telegramRequired");
     }
     if (telegramValue) {
@@ -228,10 +234,13 @@ export function OnboardingProfile() {
 
       <div class="space-y-2">
         <label class="st-label" for="onb-telegram">
-          {t("student.onboarding.profile.telegramLabel")}{" "}
-          <span class="text-red-600" aria-hidden="true">
-            *
-          </span>
+          {t("student.onboarding.profile.telegramLabel")}
+          <Show when={telegramRequired()}>
+            {" "}
+            <span class="text-red-600" aria-hidden="true">
+              *
+            </span>
+          </Show>
         </label>
         <StartInput
           id="onb-telegram"
@@ -239,9 +248,14 @@ export function OnboardingProfile() {
           onInput={(event) => setTelegram(normalizeTelegramInput(event.currentTarget.value))}
           placeholder={t("student.onboarding.profile.telegramPlaceholder")}
           disabled={saving()}
-          required
-          aria-required="true"
+          required={telegramRequired()}
+          aria-required={telegramRequired() ? "true" : undefined}
         />
+        <Show when={telegramRequired()}>
+          <p class="text-xs font-semibold">
+            {t("student.onboarding.profile.telegramConsultation")}
+          </p>
+        </Show>
         <p class="text-xs text-[var(--st-muted)]">
           {t("student.onboarding.profile.telegramHelp")}
         </p>
