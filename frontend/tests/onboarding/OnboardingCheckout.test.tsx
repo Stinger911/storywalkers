@@ -25,6 +25,7 @@ type MeState = {
   selectedLessons?: { courseId: string; lessonId: string }[];
   subscriptionSelected: boolean | null;
   isFirstHundred: boolean;
+  youtubeOnboarding?: { hasChannel: boolean; track: "self_serve" | "expert" } | null;
 };
 
 const refreshMeMock = vi.fn();
@@ -324,5 +325,32 @@ describe("OnboardingCheckout", () => {
     expect(await screen.findByText("Course One")).toBeInTheDocument();
     expect(screen.getByText("StoryWalkers Community")).toBeInTheDocument();
     expect(screen.getAllByText("$22.22")).toHaveLength(2);
+  });
+
+  it("offers direct Boosty payment and continues to expert page for expert track without courses", async () => {
+    meState = {
+      ...baseMe(),
+      selectedCourses: [],
+      selectedLessons: [],
+      youtubeOnboarding: { hasChannel: true, track: "expert" },
+    };
+    vi.mocked(listCourses).mockResolvedValue({ items: [] });
+
+    render(() => (
+      <I18nProvider>
+        <OnboardingCheckout />
+      </I18nProvider>
+    ));
+
+    expect(await screen.findByText("StoryWalkers Community")).toBeInTheDocument();
+    expect(await screen.findAllByText("$22.22")).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: "Create payment instructions" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Go to Boosty" }).getAttribute("href")).toContain(
+      "boosty.to",
+    );
+    expect(screen.getByRole("link", { name: "Continue" })).toHaveAttribute(
+      "href",
+      "/onboarding/expert",
+    );
   });
 });

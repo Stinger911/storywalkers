@@ -28,8 +28,9 @@ export function isExpertTrack(me: MeProfile): boolean {
 export function getNextOnboardingStep(me: MeProfile): OnboardingStep {
   if (!me.selectedGoalId) return "start";
   if (!isProfileComplete(me)) return "profile";
-  // The expert builds the path, so course selection and checkout are skipped.
-  if (isExpertTrack(me)) return "expert";
+  // The expert builds the path, so course selection is skipped and the student
+  // goes straight to checkout for the mandatory community subscription.
+  if (isExpertTrack(me)) return "checkout";
   if (!hasSelectedContent(me)) {
     return me.subscriptionSelected === true ? "checkout" : "start";
   }

@@ -134,7 +134,7 @@ describe("onboardingState", () => {
     ).toBe(false);
   });
 
-  it("routes the expert track past course selection and checkout", () => {
+  it("routes the expert track past course selection directly to checkout", () => {
     const withChannel: MeProfile = {
       ...baseMe(),
       selectedGoalId: "goal-1",
@@ -154,11 +154,11 @@ describe("onboardingState", () => {
       },
     };
 
-    expect(getNextOnboardingStep(withProfile)).toBe("expert");
+    expect(getNextOnboardingStep(withProfile)).toBe("checkout");
     // No courses to pick, so onboarding is done once the profile is filled.
     expect(isOnboardingIncomplete(withProfile)).toBe(false);
+    expect(canAccessOnboardingStep(withProfile, "checkout")).toBe(true);
     expect(canAccessOnboardingStep(withProfile, "expert")).toBe(true);
-    expect(canAccessOnboardingStep(withProfile, "checkout")).toBe(false);
   });
 
   it("keeps the self-serve track away from the expert screen", () => {

@@ -46,9 +46,9 @@ export function OnboardingExpert() {
           <Navigate href={auth.me()?.role === "staff" ? "/admin" : "/login"} />
         }
       >
-        {/* Step 4 of the redesigned funnel: the stepper names it "Expert". */}
+        {/* After checkout on the expert track: step 5 ("Payment") is active. */}
         <StartLayout
-          step="plan"
+          step="payment"
           draft={draftFromYoutubeOnboarding(auth.me()?.youtubeOnboarding)}
           title={t("start.expert.title")}
           subtitle={t("start.expert.body")}

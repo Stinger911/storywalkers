@@ -29,6 +29,7 @@ import { useI18n } from "../../lib/i18n";
 import { draftFromYoutubeOnboarding, writeDraft } from "../start/startDraft";
 import { StartButton } from "../start/StartUi";
 import { OnboardingLayout } from "./OnboardingLayout";
+import { isExpertTrack } from "./onboardingState";
 
 const COMMUNITY_PRICE_RUB_CENTS = 200000;
 const BOOSTY_URL =
@@ -49,6 +50,10 @@ export function OnboardingCheckout() {
   const [error, setError] = createSignal<string | null>(null);
   const [checkout, setCheckout] = createSignal<CheckoutIntentResponse | null>(null);
   const me = () => auth.me();
+  const isExpert = createMemo(() => {
+    const current = me();
+    return Boolean(current && isExpertTrack(current));
+  });
   const isFirstHundred = createMemo(() => me()?.isFirstHundred === true);
   // The backend activates a free "first hundred" checkout at once.
   const isAutoActivated = (result: CheckoutIntentResponse) =>
@@ -289,16 +294,25 @@ export function OnboardingCheckout() {
           <Show
             when={hasSelection()}
             fallback={
-              <div class="st-notice space-y-3">
-                <div>{t("student.onboarding.checkout.coursesEmpty")}</div>
-                <A
-                  href={backToPathHref()}
-                  class="st-btn st-btn-secondary"
-                  onClick={restorePath}
-                >
-                  {t("student.onboarding.checkout.backToCourses")}
-                </A>
-              </div>
+              <Show
+                when={isExpert()}
+                fallback={
+                  <div class="st-notice space-y-3">
+                    <div>{t("student.onboarding.checkout.coursesEmpty")}</div>
+                    <A
+                      href={backToPathHref()}
+                      class="st-btn st-btn-secondary"
+                      onClick={restorePath}
+                    >
+                      {t("student.onboarding.checkout.backToCourses")}
+                    </A>
+                  </div>
+                }
+              >
+                <div class="st-notice">
+                  {t("start.expert.subscriptionBody")}
+                </div>
+              </Show>
             }
           >
             <For each={selectedCourseItems()}>
@@ -428,6 +442,19 @@ export function OnboardingCheckout() {
                 ? t("student.onboarding.common.saving")
                 : t("student.courses.createPaymentInstructions")}
             </StartButton>
+          </Show>
+          <Show when={isExpert() && !hasSelection() && !checkout()}>
+            <a
+              class="st-btn st-btn-primary"
+              href={BOOSTY_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {t("student.onboarding.checkout.boostyCta")}
+            </a>
+            <A href="/onboarding/expert" class="st-btn st-btn-secondary">
+              {t("start.plan.continue")}
+            </A>
           </Show>
           {/* Offered after a free activation too: the community is paid there. */}
           <Show when={checkout()}>
