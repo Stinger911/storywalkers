@@ -158,24 +158,22 @@ describe("Login linking", () => {
     });
 
     expect(localStorage.getItem("emailForSignIn")).toBe("user@example.com");
-    expect(localStorage.getItem("pendingPasswordForSignIn")).toBe("secret123");
+    expect(localStorage.getItem("pendingPasswordForSignIn")).toBeNull();
 
     expect(
       await screen.findByText(
-        "This email already exists. We sent a sign-in link. Open it to sign in and enable password login.",
+        "This email already exists. We sent a sign-in link. Open it to sign in.",
       ),
     ).toBeInTheDocument();
   });
 
-  it("sets password after email-link sign-in when pending password exists", async () => {
+  it("completes email-link sign-in without storing or applying a password from localStorage", async () => {
     localStorage.setItem("emailForSignIn", "user@example.com");
-    localStorage.setItem("pendingPasswordForSignIn", "secret123");
 
     isSignInWithEmailLinkMock.mockReturnValue(true);
     signInWithEmailLinkMock.mockImplementation(async () => {
       authMock.currentUser = { uid: "u1" };
     });
-    updatePasswordMock.mockResolvedValue(undefined);
 
     render(() => (
       <ThemeProvider>
@@ -193,12 +191,9 @@ describe("Login linking", () => {
         "user@example.com",
         expect.any(String),
       );
-      expect(updatePasswordMock).toHaveBeenCalledWith(
-        authMock.currentUser,
-        "secret123",
-      );
     });
 
+    expect(updatePasswordMock).not.toHaveBeenCalled();
     expect(localStorage.getItem("emailForSignIn")).toBeNull();
     expect(localStorage.getItem("pendingPasswordForSignIn")).toBeNull();
   });

@@ -233,6 +233,27 @@ def test_channel_lookup_rate_limit(monkeypatch):
     assert limited.json()["error"]["code"] == "rate_limited"
 
 
+def test_rate_limit_uses_rightmost_forwarded_ip(monkeypatch):
+    class TightSettings(FakeSettings):
+        YOUTUBE_LOOKUP_RATE_LIMIT_PER_MINUTE = 1
+
+    client = _client(monkeypatch, FakeFirestore(), settings=TightSettings())
+    monkeypatch.setattr(
+        public_onboarding, "fetch_channel", lambda reference: _channel_payload()
+    )
+
+    first = client.get(
+        "/api/public/youtube/channel?url=@a1",
+        headers={"X-Forwarded-For": "1.1.1.1, 203.0.113.10"},
+    )
+    spoofed = client.get(
+        "/api/public/youtube/channel?url=@a2",
+        headers={"X-Forwarded-For": "9.9.9.9, 203.0.113.10"},
+    )
+    assert first.status_code == 200
+    assert spoofed.status_code == 429
+
+
 def _plan_db():
     return FakeFirestore(
         goals={

@@ -6,11 +6,12 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, Query
 from google.cloud import firestore
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 
 from app.auth.deps import require_staff
 from app.core.errors import AppError
 from app.core.logging import get_logger
+from app.core.urls import validate_optional_http_url
 from app.db.firestore import get_firestore_client
 
 router = APIRouter(prefix="/api/admin", tags=["Admin - Students"])
@@ -32,6 +33,11 @@ class PatchStepCompletionRequest(BaseModel):
     link: str | None = None
 
     model_config = {"extra": "forbid"}
+
+    @field_validator("link")
+    @classmethod
+    def _validate_link(cls, value: str | None) -> str | None:
+        return validate_optional_http_url(value, error_code="invalid_link")
 
 
 def _encode_cursor(completed_at: Any, doc_id: str) -> str:

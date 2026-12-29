@@ -34,6 +34,7 @@ import {
   revokeStepCompletion,
   type StepCompletion,
 } from "../../lib/adminApi";
+import { safeExternalUrl } from "../../lib/safeUrl";
 import { formatDate } from "../../lib/utils";
 
 type CompletionStatusFilter = "completed" | "revoked" | "all";
@@ -300,15 +301,17 @@ export function AdminStepCompletions() {
                       <Show
                         when={isEditing()}
                         fallback={
-                          <Show when={item.link} fallback={<span class="text-muted-foreground">-</span>}>
-                            <a
-                              href={item.link || "#"}
-                              target="_blank"
-                              rel="noreferrer"
-                              class="text-primary underline"
-                            >
-                              {item.link}
-                            </a>
+                          <Show when={safeExternalUrl(item.link)} fallback={<span class="text-muted-foreground">-</span>}>
+                            {(linkUrl) => (
+                              <a
+                                href={linkUrl()}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                class="text-primary underline"
+                              >
+                                {linkUrl()}
+                              </a>
+                            )}
                           </Show>
                         }
                       >

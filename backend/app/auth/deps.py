@@ -191,7 +191,8 @@ async def get_current_user(
     logger = get_logger("app")
     if not credentials or credentials.scheme.lower() != "bearer":
         logger.warning("No auth credentials provided")
-        if settings.AUTH_REQUIRED:
+        env = getattr(settings, "ENV", "local").lower()
+        if settings.AUTH_REQUIRED or env not in {"local", "test", "testing"}:
             raise unauthorized_error()
         dev_user = {
             "uid": "dev",

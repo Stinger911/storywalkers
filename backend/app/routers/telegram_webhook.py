@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hmac
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -74,7 +75,7 @@ async def telegram_webhook(request: Request) -> dict[str, bool]:
         provided_secret = (
             request.headers.get("X-Telegram-Bot-Api-Secret-Token") or ""
         ).strip()
-        if provided_secret != expected_secret:
+        if not hmac.compare_digest(provided_secret, expected_secret):
             raise AppError(
                 code="forbidden",
                 message="Invalid webhook secret",

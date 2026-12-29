@@ -4,11 +4,12 @@ from typing import Any
 
 from fastapi import APIRouter, Depends, Query, status
 from google.cloud import firestore
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 
 from app.auth.deps import get_current_user, require_staff
 from app.core.errors import AppError
 from app.core.logging import get_logger
+from app.core.urls import validate_optional_http_url
 from app.db.firestore import get_firestore_client
 
 router = APIRouter(prefix="/api", tags=["Library"])
@@ -23,6 +24,11 @@ class CreateLibraryEntryRequest(BaseModel):
     status: str
     keywords: list[str] | None = None
 
+    @field_validator("videoUrl")
+    @classmethod
+    def _validate_video_url(cls, value: str | None) -> str | None:
+        return validate_optional_http_url(value, error_code="invalid_video_url")
+
 
 class PatchLibraryEntryRequest(BaseModel):
     categoryId: str | None = None
@@ -31,6 +37,11 @@ class PatchLibraryEntryRequest(BaseModel):
     videoUrl: str | None = None
     status: str | None = None
     keywords: list[str] | None = None
+
+    @field_validator("videoUrl")
+    @classmethod
+    def _validate_video_url(cls, value: str | None) -> str | None:
+        return validate_optional_http_url(value, error_code="invalid_video_url")
 
 
 def _doc_or_404(doc_ref: firestore.DocumentReference) -> dict[str, Any]:

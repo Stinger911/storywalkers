@@ -8,7 +8,7 @@ from google.cloud import firestore
 
 from app.auth.deps import get_current_user
 from app.core.config import get_settings
-from app.core.errors import AppError
+from app.core.errors import AppError, forbidden_error
 from app.core.logging import get_logger
 from app.db.firestore import get_firestore_client
 from app.repositories.courses import list_active_courses
@@ -309,6 +309,51 @@ async def get_fx_rates_v2(user: dict = Depends(get_current_user)):
     return _get_or_refresh_fx_rates(get_firestore_client())
 
 
+def _student_lesson_entitlements(
+    db: firestore.Client,
+    user: dict,
+    course_id: str,
+) -> tuple[bool, set[str]]:
+    selected_courses = user.get("selectedCourses")
+    if isinstance(selected_courses, list) and course_id in {
+        item.strip() for item in selected_courses if isinstance(item, str)
+    }:
+        return True, set()
+
+    owned_lesson_ids: set[str] = set()
+    owned_lessons = user.get("ownedLessons")
+    if isinstance(owned_lessons, list):
+        for item in owned_lessons:
+            if not isinstance(item, dict):
+                continue
+            item_course = item.get("courseId")
+            item_lesson = item.get("lessonId")
+            if (
+                isinstance(item_course, str)
+                and item_course.strip() == course_id
+                and isinstance(item_lesson, str)
+                and item_lesson.strip()
+            ):
+                owned_lesson_ids.add(item_lesson.strip())
+
+    uid = user.get("uid")
+    if isinstance(uid, str) and uid.strip():
+        steps_ref = db.collection("student_plans").document(uid).collection("steps")
+        for step_snap in steps_ref.stream():
+            step_data = step_snap.to_dict() or {}
+            step_course = step_data.get("courseId") or step_data.get("sourceCourseId")
+            step_lesson = step_data.get("sourceLessonId")
+            if (
+                isinstance(step_course, str)
+                and step_course.strip() == course_id
+                and isinstance(step_lesson, str)
+                and step_lesson.strip()
+            ):
+                owned_lesson_ids.add(step_lesson.strip())
+
+    return False, owned_lesson_ids
+
+
 @router.get("/courses/{course_id}/lessons")
 async def list_course_lessons(
     course_id: str,
@@ -316,7 +361,12 @@ async def list_course_lessons(
 ):
     db = get_firestore_client()
     course_ref = db.collection("courses").document(course_id)
-    if not course_ref.get().exists:
+    course_snap = course_ref.get()
+    if not course_snap.exists:
+        raise AppError(code="not_found", message="Course not found", status_code=404)
+    course_data = course_snap.to_dict() or {}
+    is_staff = user.get("role") == "staff"
+    if not is_staff and course_data.get("isActive") is False:
         raise AppError(code="not_found", message="Course not found", status_code=404)
 
     query = (
@@ -324,9 +374,16 @@ async def list_course_lessons(
     )
     items: list[dict[str, Any]] = []
     restricted_student = _is_restricted_student(user)
+    has_full_course = is_staff
+    owned_lesson_ids: set[str] = set()
+    if not is_staff and not restricted_student:
+        has_full_course, owned_lesson_ids = _student_lesson_entitlements(
+            db, user, course_id
+        )
     for snap in query.stream():
         lesson = _lesson_from_doc(snap)
-        if restricted_student:
+        has_lesson_access = has_full_course or lesson["id"] in owned_lesson_ids
+        if restricted_student or not has_lesson_access:
             lesson["content"] = _clamp_words(lesson["content"], 20)
             lesson["materialUrl"] = None
         items.append(lesson)
@@ -342,7 +399,12 @@ async def get_course_lesson(
     _ensure_active_status(user)
     db = get_firestore_client()
     course_ref = db.collection("courses").document(course_id)
-    if not course_ref.get().exists:
+    course_snap = course_ref.get()
+    if not course_snap.exists:
+        raise AppError(code="not_found", message="Course not found", status_code=404)
+    course_data = course_snap.to_dict() or {}
+    is_staff = user.get("role") == "staff"
+    if not is_staff and course_data.get("isActive") is False:
         raise AppError(code="not_found", message="Course not found", status_code=404)
 
     lesson_ref = course_ref.collection("lessons").document(lesson_id)
@@ -352,4 +414,10 @@ async def get_course_lesson(
     lesson = _lesson_from_doc(snap)
     if not lesson["isActive"]:
         raise AppError(code="not_found", message="Lesson not found", status_code=404)
+    if not is_staff:
+        has_full_course, owned_lesson_ids = _student_lesson_entitlements(
+            db, user, course_id
+        )
+        if not has_full_course and lesson_id not in owned_lesson_ids:
+            raise forbidden_error("Course or lesson is not purchased")
     return lesson

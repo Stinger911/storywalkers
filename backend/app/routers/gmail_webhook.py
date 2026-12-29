@@ -1,4 +1,6 @@
 import base64
+import email.utils
+import hmac
 import html
 import json
 import re
@@ -73,12 +75,72 @@ def _decode_pubsub_data(value: str) -> dict[str, Any] | None:
     return None
 
 
+_AUTH_FAIL_RE = re.compile(
+    r"\b(spf|dkim|dmarc)\s*=\s*(fail|softfail|permerror|temperror)\b",
+    re.IGNORECASE,
+)
+
+
+def _allowed_sender_domains(settings: Any) -> set[str]:
+    raw = getattr(settings, "BOOSTY_SENDER_DOMAINS", "boosty.to")
+    if not isinstance(raw, str):
+        raw = "boosty.to"
+    return {
+        item.strip().lower().lstrip(".")
+        for item in raw.split(",")
+        if item.strip().lstrip(".")
+    }
+
+
+def _get_header_ci(headers: dict[str, Any], name: str) -> str | None:
+    target = name.lower()
+    for key, value in headers.items():
+        if isinstance(key, str) and key.lower() == target and isinstance(value, str):
+            trimmed = value.strip()
+            if trimmed:
+                return trimmed
+    return None
+
+
+def _is_allowed_boosty_sender(
+    message: dict[str, Any], allowed_domains: set[str]
+) -> bool:
+    headers = message.get("headers")
+    if not isinstance(headers, dict):
+        return False
+    from_value = _get_header_ci(headers, "From")
+    if not from_value:
+        return False
+    _, address = email.utils.parseaddr(from_value)
+    address = address.strip().lower()
+    if "@" not in address:
+        return False
+    domain = address.rsplit("@", 1)[1].strip(".")
+    return any(
+        domain == allowed or domain.endswith(f".{allowed}")
+        for allowed in allowed_domains
+    )
+
+
+def _passes_email_auth(message: dict[str, Any]) -> bool:
+    headers = message.get("headers")
+    if not isinstance(headers, dict):
+        return False
+    auth_results = _get_header_ci(headers, "Authentication-Results")
+    if auth_results and _AUTH_FAIL_RE.search(auth_results):
+        return False
+    received_spf = _get_header_ci(headers, "Received-SPF")
+    if received_spf and received_spf.lower().startswith(("fail", "softfail")):
+        return False
+    return True
+
+
 def _contains_filter(message: dict[str, Any], needle: str) -> bool:
     headers = message.get("headers")
     if not isinstance(headers, dict):
         headers = {}
-    from_value = headers.get("From")
-    subject_value = headers.get("Subject")
+    from_value = _get_header_ci(headers, "From")
+    subject_value = _get_header_ci(headers, "Subject")
     source = " ".join(
         value for value in [from_value, subject_value] if isinstance(value, str)
     )
@@ -490,7 +552,12 @@ def _apply_activation_codes(
         message_id = message_id_fallback
     message_id_text = message_id if isinstance(message_id, str) and message_id else "-"
     filter_text = (settings.BOOSTY_EMAIL_FILTER or "Boosty").strip() or "Boosty"
-    if not _contains_filter(message, filter_text):
+    allowed_domains = _allowed_sender_domains(settings)
+    if (
+        not _is_allowed_boosty_sender(message, allowed_domains)
+        or not _passes_email_auth(message)
+        or not _contains_filter(message, filter_text)
+    ):
         _notify_admin_async(
             fmt_email_processing_result(
                 reason="filter_mismatch",
@@ -663,7 +730,9 @@ async def gmail_webhook(request: Request) -> dict[str, bool]:
     settings = get_settings()
     expected_secret = (settings.GMAIL_WEBHOOK_SECRET or "").strip()
     provided_secret = (request.headers.get("X-Webhook-Secret") or "").strip()
-    if not expected_secret or provided_secret != expected_secret:
+    if not expected_secret or not hmac.compare_digest(
+        provided_secret, expected_secret
+    ):
         raise AppError(
             code="forbidden",
             message="Invalid webhook secret",

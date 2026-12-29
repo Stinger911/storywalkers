@@ -464,7 +464,7 @@ describe("StudentHome", () => {
     expect(screen.getAllByText("Готово").length).toBeGreaterThan(0);
     const link = screen.getByRole("link", { name: "https://example.com/work" });
     expect(link).toHaveAttribute("target", "_blank");
-    expect(link).toHaveAttribute("rel", "noopener");
+    expect(link).toHaveAttribute("rel", "noopener noreferrer");
 
     const commentLabels = screen.getAllByText("Comment:");
     const linkLabels = screen.getAllByText("Link:");

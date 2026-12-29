@@ -53,6 +53,61 @@ def _notify_admin_async(text: str) -> None:
     loop.create_task(_send())
 
 
+def _run_activation_transaction(
+    db: firestore.Client,
+    payment_ref: firestore.DocumentReference,
+    user_ref: firestore.DocumentReference,
+    *,
+    evidence: str | None,
+) -> tuple[str, dict[str, Any]]:
+    @firestore.transactional
+    def _activate(transaction: firestore.Transaction) -> tuple[str, dict[str, Any]]:
+        pay_snap = payment_ref.get(transaction=transaction)
+        if not pay_snap.exists:
+            return "not_found", {}
+        pay_data: dict[str, Any] = pay_snap.to_dict() or {}
+        payment_status = pay_data.get("status")
+        if payment_status == PaymentStatus.activated.value:
+            return "already_activated", pay_data
+        if payment_status not in _ALLOWED_AUTOMATIC_ACTIVATION_STATUSES:
+            return "invalid_payment_status", pay_data
+
+        user_snap = user_ref.get(transaction=transaction)
+        user_data: dict[str, Any] = user_snap.to_dict() or {}
+        user_status = user_data.get("status")
+        if not user_snap.exists or user_status not in {"disabled", "active"}:
+            pay_data = {**pay_data, "_userStatus": user_status}
+            return "user_not_disabled", pay_data
+        if is_access_blocked(user_data):
+            transaction.set(
+                payment_ref,
+                {"emailEvidence": evidence, "updatedAt": firestore.SERVER_TIMESTAMP},
+                merge=True,
+            )
+            pay_data = {**pay_data, "_userStatus": user_status}
+            return "user_access_blocked", pay_data
+
+        transaction.update(
+            user_ref,
+            {
+                "status": "active",
+                "updatedAt": firestore.SERVER_TIMESTAMP,
+            },
+        )
+        transaction.update(
+            payment_ref,
+            {
+                "status": PaymentStatus.activated.value,
+                "activatedAt": firestore.SERVER_TIMESTAMP,
+                "emailEvidence": evidence,
+                "updatedAt": firestore.SERVER_TIMESTAMP,
+            },
+        )
+        return "activated", pay_data
+
+    return _activate(db.transaction())
+
+
 def activate_by_code(
     db: firestore.Client,
     code: str,
@@ -112,18 +167,19 @@ def activate_by_code(
         return True
 
     if payment_status not in _ALLOWED_AUTOMATIC_ACTIVATION_STATUSES:
+        # Never flip an existing payment to rejected on an incoming email:
+        # keep its status intact and alert staff for manual review.
         snap.reference.set(
             {
-                "status": PaymentStatus.rejected.value,
                 "emailEvidence": evidence,
                 "updatedAt": firestore.SERVER_TIMESTAMP,
             },
             merge=True,
         )
         logger.warning(
-            "payment_activation_rejected_status",
+            "payment_activation_skipped_status",
             extra={
-                "event": "payment_activation_rejected_status",
+                "event": "payment_activation_skipped_status",
                 "paymentId": payment_id,
                 "activationCode": activation_code,
                 "paymentStatus": payment_status,
@@ -145,16 +201,15 @@ def activate_by_code(
     if not isinstance(user_uid, str) or not user_uid.strip():
         snap.reference.set(
             {
-                "status": PaymentStatus.rejected.value,
                 "emailEvidence": evidence,
                 "updatedAt": firestore.SERVER_TIMESTAMP,
             },
             merge=True,
         )
         logger.warning(
-            "payment_activation_rejected_missing_uid",
+            "payment_activation_skipped_missing_uid",
             extra={
-                "event": "payment_activation_rejected_missing_uid",
+                "event": "payment_activation_skipped_missing_uid",
                 "paymentId": payment_id,
                 "activationCode": activation_code,
             },
@@ -171,95 +226,74 @@ def activate_by_code(
         return False
 
     user_ref = db.collection("users").document(user_uid)
-    user_snap = user_ref.get()
-    user_data = user_snap.to_dict() or {}
-    user_status = user_data.get("status")
-    if not user_snap.exists or user_status not in {"disabled", "active"}:
-        snap.reference.set(
-            {
-                "status": PaymentStatus.rejected.value,
-                "emailEvidence": evidence,
-                "updatedAt": firestore.SERVER_TIMESTAMP,
-            },
-            merge=True,
-        )
-        logger.warning(
-            "payment_activation_rejected_user_status",
+    outcome, tx_data = _run_activation_transaction(
+        db,
+        snap.reference,
+        user_ref,
+        evidence=evidence,
+    )
+    if outcome == "already_activated":
+        logger.info(
+            "payment_activation_noop_already_activated",
             extra={
-                "event": "payment_activation_rejected_user_status",
+                "event": "payment_activation_noop_already_activated",
+                "paymentId": payment_id,
+                "activationCode": activation_code,
+            },
+        )
+        _notify_admin_async(
+            fmt_email_activation_noop(
+                reason="already_activated",
+                payment_id=payment_id,
+                activation_code=activation_code,
+                user_uid=str(user_uid or ""),
+                evidence=evidence,
+            )
+        )
+        return True
+
+    if outcome != "activated":
+        user_status = tx_data.get("_userStatus")
+        pay_status = tx_data.get("status", payment_status)
+        if outcome in {"invalid_payment_status", "user_not_disabled"}:
+            snap.reference.set(
+                {
+                    "emailEvidence": evidence,
+                    "updatedAt": firestore.SERVER_TIMESTAMP,
+                },
+                merge=True,
+            )
+        logger.warning(
+            f"payment_activation_skipped_{outcome}",
+            extra={
+                "event": f"payment_activation_skipped_{outcome}",
                 "paymentId": payment_id,
                 "uid": user_uid,
+                "paymentStatus": pay_status,
                 "userStatus": user_status,
             },
         )
         if settings.PAYMENT_REJECT_NOTIFY:
             _notify_admin_async(
                 fmt_email_activation_failed(
-                    reason="user_not_disabled",
+                    reason=outcome,
                     payment_id=payment_id,
                     activation_code=activation_code,
                     user_uid=user_uid,
-                    payment_status=str(payment_status or ""),
+                    payment_status=str(pay_status or ""),
                     user_status=str(user_status or ""),
                     evidence=evidence,
                 )
             )
         return False
 
-    if is_access_blocked(user_data):
-        # The money may well have arrived: keep the payment open for staff.
-        snap.reference.set(
-            {"emailEvidence": evidence, "updatedAt": firestore.SERVER_TIMESTAMP},
-            merge=True,
-        )
-        logger.warning(
-            "payment_activation_skipped_access_blocked",
-            extra={
-                "event": "payment_activation_skipped_access_blocked",
-                "paymentId": payment_id,
-                "uid": user_uid,
-            },
-        )
-        if settings.PAYMENT_REJECT_NOTIFY:
-            _notify_admin_async(
-                fmt_email_activation_failed(
-                    reason="user_access_blocked",
-                    payment_id=payment_id,
-                    activation_code=activation_code,
-                    user_uid=user_uid,
-                    payment_status=str(payment_status or ""),
-                    user_status=str(user_status or ""),
-                    evidence=evidence,
-                )
-            )
-        return False
-
-    selected_courses = data.get("selectedCourses")
+    selected_courses = tx_data.get("selectedCourses")
     if isinstance(selected_courses, list) and selected_courses:
         append_courses_to_student_plan(db, user_uid, selected_courses)
 
-    selected_lessons = data.get("selectedLessons")
+    selected_lessons = tx_data.get("selectedLessons")
     if isinstance(selected_lessons, list) and selected_lessons:
         append_lessons_to_student_plan(db, user_uid, selected_lessons)
-
-    transaction = db.transaction()
-    transaction.update(
-        user_ref,
-        {
-            "status": "active",
-            "updatedAt": firestore.SERVER_TIMESTAMP,
-        },
-    )
-    transaction.update(
-        snap.reference,
-        {
-            "status": PaymentStatus.activated.value,
-            "activatedAt": firestore.SERVER_TIMESTAMP,
-            "emailEvidence": evidence,
-            "updatedAt": firestore.SERVER_TIMESTAMP,
-        },
-    )
-    transaction.commit()
 
     logger.info(
         "payment_auto_activated",

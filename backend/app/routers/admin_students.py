@@ -20,6 +20,7 @@ from app.auth.user_status import (
 )
 from app.core.errors import AppError, forbidden_error
 from app.core.logging import get_logger
+from app.core.urls import validate_optional_http_url
 from app.db.firestore import get_firestore_client, should_mark_first_hundred_student
 from app.routers.auth import ProfileFormModel
 from app.services.course_plan_sync import append_courses_to_student_plan
@@ -143,6 +144,11 @@ class BulkStepItem(BaseModel):
     title: str | None = None
     description: str | None = None
     materialUrl: str | None = None
+
+    @field_validator("materialUrl")
+    @classmethod
+    def _validate_material_url(cls, value: str | None) -> str | None:
+        return validate_optional_http_url(value, error_code="invalid_material_url")
 
 
 class BulkAddStepsRequest(BaseModel):
@@ -574,7 +580,15 @@ async def create_student(
         )
 
     now = firestore.SERVER_TIMESTAMP
-    role = payload.role or "student"
+    role = (payload.role or "student").strip()
+    if role not in ALLOWED_USER_ROLES:
+        raise AppError(
+            code="validation_error",
+            message="Invalid role. Allowed: student, admin, expert",
+            status_code=400,
+        )
+    if role != "student" and user.get("roleRaw") != "admin":
+        raise forbidden_error("Only admins can assign staff roles")
     doc_ref = db.collection("users").document(auth_user.uid)
     existing = doc_ref.get()
     is_new_user = not existing.exists
@@ -658,6 +672,8 @@ async def update_student(
         updates["displayName"] = display_name
     role = updates.get("role")
     if role is not None:
+        if user.get("roleRaw") != "admin":
+            raise forbidden_error("Only admins can change user roles")
         role_normalized = (role or "").strip()
         if role_normalized not in ALLOWED_USER_ROLES:
             raise AppError(

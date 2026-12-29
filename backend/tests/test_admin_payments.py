@@ -31,7 +31,8 @@ class FakeDoc:
         self._store = store
         self.id = doc_id
 
-    def get(self):
+    def get(self, transaction=None):
+        _ = transaction
         return FakeSnap(self, self._store.get(self.id))
 
     def set(self, data, merge=False):
@@ -147,14 +148,33 @@ class FakeFirestore:
 class FakeTransaction:
     def __init__(self):
         self._ops = []
+        self._id = b"fake-tx"
+        self._max_attempts = 1
+        self._read_only = False
+        self.in_progress = False
         self.committed = False
+
+    def _begin(self, retry_id=None):
+        _ = retry_id
+        self.in_progress = True
+
+    def _clean_up(self):
+        self.in_progress = False
+
+    def _rollback(self):
+        self._ops.clear()
+        self.in_progress = False
 
     def update(self, doc_ref, data):
         self._ops.append((doc_ref, data))
 
+    def _commit(self):
+        self.commit()
+
     def commit(self):
         for doc_ref, data in self._ops:
             doc_ref.update(data)
+        self.in_progress = False
         self.committed = True
 
 

@@ -2,6 +2,7 @@ import { createContext, createEffect, createMemo, createSignal, useContext, type
 
 import type { Goal } from "../../lib/adminApi";
 import { useAuth } from "../../lib/auth";
+import { safeExternalUrl } from "../../lib/safeUrl";
 import {
   completeMyStep,
   getMyDashboard,
@@ -165,8 +166,9 @@ export function StudentPlanProvider(props: { children: JSX.Element }) {
   };
 
   const openMaterial = (url?: string | null) => {
-    if (!url) return;
-    window.open(url, "_blank", "noopener,noreferrer");
+    const safeUrl = safeExternalUrl(url);
+    if (!safeUrl) return;
+    window.open(safeUrl, "_blank", "noopener,noreferrer");
   };
 
   const value: StudentPlanState = {

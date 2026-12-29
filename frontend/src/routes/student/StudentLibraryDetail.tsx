@@ -3,6 +3,7 @@ import { A, useParams } from '@solidjs/router'
 import { buttonVariants } from '../../components/ui/button'
 import { SectionCard } from '../../components/ui/section-card'
 import { getLibraryEntry, type LibraryEntry } from '../../lib/libraryApi'
+import { safeExternalUrl } from '../../lib/safeUrl'
 import { useI18n } from '../../lib/i18n'
 
 export function StudentLibraryDetail() {
@@ -69,15 +70,17 @@ export function StudentLibraryDetail() {
             <p class="whitespace-pre-line text-sm text-muted-foreground">
               {entry()?.content}
             </p>
-            <Show when={entry()?.videoUrl}>
-              <a
-                class={`mt-3 inline-flex ${buttonVariants({ size: 'sm', variant: 'outline' })}`}
-                href={entry()?.videoUrl ?? ''}
-                target="_blank"
-                rel="noreferrer"
-              >
-                {t('student.libraryDetail.watchVideo')}
-              </a>
+            <Show when={safeExternalUrl(entry()?.videoUrl)}>
+              {(videoUrl) => (
+                <a
+                  class={`mt-3 inline-flex ${buttonVariants({ size: 'sm', variant: 'outline' })}`}
+                  href={videoUrl()}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {t('student.libraryDetail.watchVideo')}
+                </a>
+              )}
             </Show>
           </SectionCard>
         </Show>

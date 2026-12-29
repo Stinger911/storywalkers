@@ -1,6 +1,7 @@
 import { createEffect, createMemo, createSignal, type JSX } from "solid-js";
 
 import { listGoals, getStudentPlan, getStudentPlanSteps, type Goal } from "../../lib/adminApi";
+import { safeExternalUrl } from "../../lib/safeUrl";
 import type { PlanStep as ApiPlanStep } from "../../lib/studentApi";
 import { StudentPlanContext, type StudentPlan, type StudentPlanState } from "../student/studentPlanContext";
 import type { StudentPathStep } from "../student/studentPathTypes";
@@ -92,8 +93,9 @@ export function AdminStudentPreviewPlanProvider(props: {
   });
 
   const openMaterial = (url?: string | null) => {
-    if (!url) return;
-    window.open(url, "_blank", "noopener,noreferrer");
+    const safeUrl = safeExternalUrl(url);
+    if (!safeUrl) return;
+    window.open(safeUrl, "_blank", "noopener,noreferrer");
   };
 
   const value: StudentPlanState = {

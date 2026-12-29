@@ -377,41 +377,66 @@ async def activate_admin_payment(
             status_code=400,
         )
     user_ref = db.collection("users").document(user_uid)
-    user_snap = user_ref.get()
-    if not user_snap.exists:
-        raise AppError(code="not_found", message="User not found", status_code=404)
 
-    selected_courses = payment_data.get("selectedCourses")
+    @firestore.transactional
+    def _activate_tx(transaction: firestore.Transaction) -> tuple[str, dict]:
+        pay_snap = payment_ref.get(transaction=transaction)
+        if not pay_snap.exists:
+            return "not_found", {}
+        pay_data = pay_snap.to_dict() or {}
+        if pay_data.get("status") == PaymentStatus.activated.value:
+            return "noop", pay_data
+        u_snap = user_ref.get(transaction=transaction)
+        if not u_snap.exists:
+            return "user_not_found", pay_data
+        # Activation by staff is a decision to grant access, so it lifts a block.
+        transaction.update(
+            user_ref,
+            {
+                "status": "active",
+                "accessBlocked": False,
+                "updatedAt": firestore.SERVER_TIMESTAMP,
+            },
+        )
+        transaction.update(
+            payment_ref,
+            {
+                "status": PaymentStatus.activated.value,
+                "activatedAt": firestore.SERVER_TIMESTAMP,
+                "activatedBy": user.get("uid"),
+                "rejectedAt": None,
+                "rejectedBy": None,
+                "rejectionReason": None,
+                "updatedAt": firestore.SERVER_TIMESTAMP,
+            },
+        )
+        return "activated", pay_data
+
+    outcome, tx_payment_data = _activate_tx(db.transaction())
+    if outcome == "not_found":
+        raise AppError(code="not_found", message="Payment not found", status_code=404)
+    if outcome == "user_not_found":
+        raise AppError(code="not_found", message="User not found", status_code=404)
+    if outcome == "noop":
+        payment = get_payment(db, payment_id)
+        if not payment:
+            raise AppError(
+                code="not_found", message="Payment not found", status_code=404
+            )
+        return {
+            "status": "ok",
+            "id": payment_id,
+            "result": "noop",
+            "payment": _payment_payload(payment_id, payment),
+        }
+
+    selected_courses = tx_payment_data.get("selectedCourses")
     if isinstance(selected_courses, list) and selected_courses:
         append_courses_to_student_plan(db, user_uid, selected_courses)
 
-    selected_lessons = payment_data.get("selectedLessons")
+    selected_lessons = tx_payment_data.get("selectedLessons")
     if isinstance(selected_lessons, list) and selected_lessons:
         append_lessons_to_student_plan(db, user_uid, selected_lessons)
-
-    tx = db.transaction()
-    # Activation by staff is a decision to grant access, so it lifts a block.
-    tx.update(
-        user_ref,
-        {
-            "status": "active",
-            "accessBlocked": False,
-            "updatedAt": firestore.SERVER_TIMESTAMP,
-        },
-    )
-    tx.update(
-        payment_ref,
-        {
-            "status": PaymentStatus.activated.value,
-            "activatedAt": firestore.SERVER_TIMESTAMP,
-            "activatedBy": user.get("uid"),
-            "rejectedAt": None,
-            "rejectedBy": None,
-            "rejectionReason": None,
-            "updatedAt": firestore.SERVER_TIMESTAMP,
-        },
-    )
-    tx.commit()
 
     payment = get_payment(db, payment_id)
     if not payment:

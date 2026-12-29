@@ -31,7 +31,8 @@ class _FakeDoc:
         self._store = store
         self.id = doc_id
 
-    def get(self):
+    def get(self, transaction=None):
+        _ = transaction
         return _FakeSnap(self)
 
     def set(self, data, merge=False):
@@ -89,14 +90,39 @@ class _FakeCollection(_FakeQuery):
 class _FakeTransaction:
     def __init__(self):
         self._ops = []
+        self._id = b"fake-tx"
+        self._max_attempts = 1
+        self._read_only = False
+        self.in_progress = False
         self.committed = False
 
+    def _begin(self, retry_id=None):
+        _ = retry_id
+        self.in_progress = True
+
+    def _clean_up(self):
+        self.in_progress = False
+
+    def _rollback(self):
+        self._ops.clear()
+        self.in_progress = False
+
+    def set(self, doc_ref, data, merge=False):
+        self._ops.append(("set", doc_ref, data, merge))
+
     def update(self, doc_ref, data):
-        self._ops.append((doc_ref, data))
+        self._ops.append(("update", doc_ref, data, False))
+
+    def _commit(self):
+        self.commit()
 
     def commit(self):
-        for doc_ref, data in self._ops:
-            doc_ref.update(data)
+        for op, doc_ref, data, merge in self._ops:
+            if op == "set":
+                doc_ref.set(data, merge=merge)
+            else:
+                doc_ref.update(data)
+        self.in_progress = False
         self.committed = True
 
 
@@ -179,7 +205,7 @@ def test_activate_by_code_rejects_payment_with_invalid_status(monkeypatch):
     result = payments_service.activate_by_code(fake_db, "SW-BBBB2222", "ev-2")
 
     assert result is False
-    assert fake_db._payments["p2"]["status"] == "rejected"
+    assert fake_db._payments["p2"]["status"] == "paid"
     assert fake_db._payments["p2"]["emailEvidence"] == "ev-2"
     assert len(fake_db._transactions) == 0
     assert len(sent_messages) == 1
@@ -213,8 +239,8 @@ def test_activate_by_code_rejects_when_user_status_is_blocked(monkeypatch):
     result = payments_service.activate_by_code(fake_db, "SW-CCCC3333", "ev-3")
 
     assert result is False
-    assert fake_db._payments["p3"]["status"] == "rejected"
-    assert len(fake_db._transactions) == 0
+    assert fake_db._payments["p3"]["status"] == "created"
+    assert len(fake_db._transactions) == 1
     assert len(sent_messages) == 1
     assert "❌ Email activation failed" in sent_messages[0]
     assert "reason: user_not_disabled" in sent_messages[0]

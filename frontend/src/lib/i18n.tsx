@@ -828,7 +828,7 @@ const dictionaries: Record<Locale, RawDictionary> = {
         emailLinkSent:
           "Sign-in link sent. Open the email and follow the link to continue.",
         emailLinkSentSetPassword:
-          "This email already exists. We sent a sign-in link. Open it to sign in and enable password login.",
+          "This email already exists. We sent a sign-in link. Open it to sign in.",
         linkSignedIn: "Signed in with the email link.",
         linkSignedInPasswordEnabled:
           "Signed in with email link. Password login is now enabled for this email.",
@@ -1433,7 +1433,7 @@ const dictionaries: Record<Locale, RawDictionary> = {
         emailLinkSent:
           "Ссылка для входа отправлена. Откройте письмо и перейдите по ссылке.",
         emailLinkSentSetPassword:
-          "Этот email уже существует. Мы отправили ссылку для входа. Откройте её, чтобы войти и включить вход по паролю.",
+          "Этот email уже существует. Мы отправили ссылку для входа. Откройте её, чтобы войти.",
         linkSignedIn: "Вход по ссылке выполнен.",
         linkSignedInPasswordEnabled:
           "Вход по ссылке выполнен. Вход по паролю для этого email теперь включён.",
