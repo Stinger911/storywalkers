@@ -9,7 +9,6 @@ import {
   isSignInWithEmailLink,
   signInWithEmailLink,
   fetchSignInMethodsForEmail,
-  updatePassword,
 } from "firebase/auth";
 import type { FirebaseError } from "firebase/app";
 import { auth } from "../lib/firebase";
@@ -141,7 +140,6 @@ function AuthScreen(props: { mode: AuthMode }) {
   onCleanup(() => {
     document.title = appTitle;
   });
-  const pendingPasswordStorageKey = "pendingPasswordForSignIn";
 
   const googleProvider = new GoogleAuthProvider();
 
@@ -207,7 +205,6 @@ function AuthScreen(props: { mode: AuthMode }) {
           }
           if (methods.includes("emailLink")) {
             window.localStorage.setItem("emailForSignIn", userEmail);
-            window.localStorage.setItem(pendingPasswordStorageKey, userPassword);
             await sendSignInLinkToEmail(auth, userEmail, actionCodeSettings());
             setInfo(t("login.messages.emailLinkSentSetPassword"));
             return;
@@ -251,7 +248,6 @@ function AuthScreen(props: { mode: AuthMode }) {
       }
       await sendSignInLinkToEmail(auth, e, actionCodeSettings());
       window.localStorage.setItem("emailForSignIn", e);
-      window.localStorage.removeItem(pendingPasswordStorageKey);
       setInfo(t("login.messages.emailLinkSent"));
     } catch (e) {
       fail(e);
@@ -311,17 +307,8 @@ function AuthScreen(props: { mode: AuthMode }) {
       }
       await signInWithEmailLink(auth, e, window.location.href);
       window.localStorage.removeItem("emailForSignIn");
-      const pendingPassword = window.localStorage.getItem(pendingPasswordStorageKey);
-      if (pendingPassword && auth.currentUser) {
-        await updatePassword(auth.currentUser, pendingPassword);
-        window.localStorage.removeItem(pendingPasswordStorageKey);
-      }
       window.history.replaceState({}, document.title, "/login");
-      setInfo(
-        pendingPassword
-          ? t("login.messages.linkSignedInPasswordEnabled")
-          : t("login.messages.linkSignedIn"),
-      );
+      setInfo(t("login.messages.linkSignedIn"));
       await redirectIfLoggedIn();
     } catch (e) {
       fail(e);

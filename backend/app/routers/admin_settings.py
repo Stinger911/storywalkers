@@ -8,6 +8,7 @@ from pydantic_core import PydanticCustomError
 
 from app.auth.deps import get_current_user, require_staff
 from app.core.errors import AppError
+from app.core.urls import validate_optional_http_url
 from app.db.firestore import get_firestore_client
 
 router = APIRouter(prefix="/api/admin", tags=["Admin - Settings"])
@@ -139,6 +140,17 @@ class CreateStepTemplateRequest(BaseModel):
     tags: list[str] | None = None
     isActive: bool = True
 
+    @field_validator("materialUrl")
+    @classmethod
+    def _validate_material_url(cls, value: str) -> str:
+        validated = validate_optional_http_url(value, error_code="invalid_material_url")
+        if not validated:
+            raise PydanticCustomError(
+                "invalid_material_url",
+                "materialUrl must use http or https with a valid hostname",
+            )
+        return validated
+
 
 class PatchStepTemplateRequest(BaseModel):
     title: str | None = None
@@ -147,6 +159,11 @@ class PatchStepTemplateRequest(BaseModel):
     categoryId: str | None = None
     tags: list[str] | None = None
     isActive: bool | None = None
+
+    @field_validator("materialUrl")
+    @classmethod
+    def _validate_material_url(cls, value: str | None) -> str | None:
+        return validate_optional_http_url(value, error_code="invalid_material_url")
 
 
 def _normalize_goal_intake_questions(

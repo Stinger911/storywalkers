@@ -550,3 +550,57 @@ def test_gmail_webhook_parses_donation_with_merged_name_email_and_comment(monkey
     assert "boosty_email: olesj9515727136@gmail.com" in sent_messages[0]
     assert "comment: Круто" in sent_messages[0]
     assert "amount: 300 ₽" in sent_messages[0]
+
+
+def test_gmail_webhook_rejects_spoofed_sender_and_failed_auth(monkeypatch):
+    fake_db = _FakeFirestore()
+    fake_db._users["u1"] = {
+        "email": "victim@example.com",
+        "displayName": "Victim",
+        "role": "student",
+        "status": "active",
+    }
+    monkeypatch.setattr(gmail_webhook, "get_settings", lambda: _Settings())
+    monkeypatch.setattr(gmail_webhook, "get_firestore_client", lambda: fake_db)
+    activated: list[str] = []
+    monkeypatch.setattr(
+        gmail_webhook,
+        "activate_by_code",
+        lambda _db, code, _ev=None: activated.append(code) or True,
+    )
+    sent_messages: list[str] = []
+    monkeypatch.setattr(gmail_webhook, "_notify_admin_async", sent_messages.append)
+
+    client = TestClient(app)
+
+    # Spoofed display name from non-boosty domain
+    spoofed = client.post(
+        "/webhooks/gmail",
+        headers={"X-Webhook-Secret": "whsec-1"},
+        json={
+            "from": "Boosty <attacker@evil.example>",
+            "subject": "У вас новый донат SW-ABCD2345",
+            "text": "Boosty.\nУ вас новый донат\nAttacker\nvictim@example.com\n+ 300 ₽\nSW-ABCD2345",
+            "html": '<a href="https://boosty.to/app/messages?userId=99999">msg</a>',
+        },
+    )
+    assert spoofed.status_code == 200
+    assert activated == []
+    assert "boostyUserId" not in fake_db._users["u1"]
+
+    # Right domain but failed SPF/DKIM authentication header
+    failed_auth = client.post(
+        "/webhooks/gmail",
+        headers={"X-Webhook-Secret": "whsec-1"},
+        json={
+            "headers": {
+                "From": "Boosty <noreply@boosty.to>",
+                "Subject": "Boosty payment confirmation",
+                "Authentication-Results": "mx.google.com; spf=fail; dkim=fail",
+            },
+            "text": "Activation code: SW-ABCD2345",
+        },
+    )
+    assert failed_auth.status_code == 200
+    assert activated == []
+    assert all("reason: filter_mismatch" in msg for msg in sent_messages)

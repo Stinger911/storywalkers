@@ -3,6 +3,7 @@ import { useParams } from "@solidjs/router";
 import { A } from "@solidjs/router";
 import { SectionCard } from "../../components/ui/section-card";
 import { getQuestion, type Question } from "../../lib/questionsApi";
+import { safeExternalUrl } from "../../lib/safeUrl";
 import { useI18n } from "../../lib/i18n";
 
 export function StudentQuestionDetail() {
@@ -77,15 +78,17 @@ export function StudentQuestionDetail() {
               <p class="text-sm text-muted-foreground">
                 {question()?.answer?.text}
               </p>
-              <Show when={question()?.answer?.videoUrl}>
-                <a
-                  class="mt-2 inline-block text-sm text-primary underline"
-                  href={question()?.answer?.videoUrl ?? ""}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  {t("student.questionDetail.watchVideo")}
-                </a>
+              <Show when={safeExternalUrl(question()?.answer?.videoUrl)}>
+                {(videoUrl) => (
+                  <a
+                    class="mt-2 inline-block text-sm text-primary underline"
+                    href={videoUrl()}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {t("student.questionDetail.watchVideo")}
+                  </a>
+                )}
               </Show>
             </Show>
           </SectionCard>

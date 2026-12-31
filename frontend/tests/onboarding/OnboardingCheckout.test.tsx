@@ -17,7 +17,7 @@ type MeState = {
   email: string;
   displayName: string;
   role: "student";
-  status: "active";
+  status: "active" | "disabled";
   selectedGoalId: string;
   selectedGoalTitle: string | null;
   profileForm: Record<string, unknown>;
@@ -25,6 +25,7 @@ type MeState = {
   selectedLessons?: { courseId: string; lessonId: string }[];
   subscriptionSelected: boolean | null;
   isFirstHundred: boolean;
+  youtubeOnboarding?: { hasChannel: boolean; track: "self_serve" | "expert" } | null;
 };
 
 const refreshMeMock = vi.fn();
@@ -324,5 +325,45 @@ describe("OnboardingCheckout", () => {
     expect(await screen.findByText("Course One")).toBeInTheDocument();
     expect(screen.getByText("StoryWalkers Community")).toBeInTheDocument();
     expect(screen.getAllByText("$22.22")).toHaveLength(2);
+  });
+
+  it("holds an unpaid expert on checkout until the payment is confirmed", async () => {
+    const [account, setAccount] = createSignal<MeState>({
+      ...baseMe(),
+      status: "disabled",
+      selectedCourses: [],
+      selectedLessons: [],
+      youtubeOnboarding: { hasChannel: true, track: "expert" },
+    });
+    readMe = account;
+    vi.mocked(listCourses).mockResolvedValue({ items: [] });
+
+    render(() => (
+      <I18nProvider>
+        <OnboardingCheckout />
+      </I18nProvider>
+    ));
+
+    expect(await screen.findByText("StoryWalkers Community")).toBeInTheDocument();
+    expect(await screen.findAllByText("$22.22")).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: "Create payment instructions" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Go to Boosty" }).getAttribute("href")).toContain(
+      "boosty.to",
+    );
+    expect(screen.queryByRole("link", { name: "Continue" })).toBeNull();
+    expect(screen.getByText("Waiting for payment confirmation")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Check payment status" }));
+    expect(
+      await screen.findByText("The payment is not confirmed yet."),
+    ).toBeInTheDocument();
+    expect(refreshMeMock).toHaveBeenCalled();
+
+    setAccount({ ...account(), status: "active" });
+    expect(screen.getByRole("link", { name: "Continue" })).toHaveAttribute(
+      "href",
+      "/onboarding/expert",
+    );
+    expect(screen.queryByRole("link", { name: "Go to Boosty" })).toBeNull();
   });
 });

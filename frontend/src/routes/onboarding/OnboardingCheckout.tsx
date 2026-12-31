@@ -29,6 +29,7 @@ import { useI18n } from "../../lib/i18n";
 import { draftFromYoutubeOnboarding, writeDraft } from "../start/startDraft";
 import { StartButton } from "../start/StartUi";
 import { OnboardingLayout } from "./OnboardingLayout";
+import { isAccessConfirmed, isExpertTrack } from "./onboardingState";
 
 const COMMUNITY_PRICE_RUB_CENTS = 200000;
 const BOOSTY_URL =
@@ -49,10 +50,31 @@ export function OnboardingCheckout() {
   const [error, setError] = createSignal<string | null>(null);
   const [checkout, setCheckout] = createSignal<CheckoutIntentResponse | null>(null);
   const me = () => auth.me();
+  const isExpert = createMemo(() => {
+    const current = me();
+    return Boolean(current && isExpertTrack(current));
+  });
   const isFirstHundred = createMemo(() => me()?.isFirstHundred === true);
-  // The backend activates a free "first hundred" checkout at once.
+  const paymentConfirmed = createMemo(() => {
+    const current = me();
+    return Boolean(current && isAccessConfirmed(current));
+  });
+  // The backend activates a free "first hundred" checkout at once, except on the
+  // expert track, where the community payment still has to be confirmed.
   const isAutoActivated = (result: CheckoutIntentResponse) =>
-    isFirstHundred() && result.amount === 0;
+    isFirstHundred() && !isExpert() && result.amount === 0;
+  const [checking, setChecking] = createSignal(false);
+  const [checkedStatus, setCheckedStatus] = createSignal(false);
+  const checkPayment = async () => {
+    setChecking(true);
+    setCheckedStatus(false);
+    try {
+      await auth.refreshMe();
+      setCheckedStatus(true);
+    } finally {
+      setChecking(false);
+    }
+  };
   const activated = createMemo(() => {
     const result = checkout();
     return result !== null && isAutoActivated(result);
@@ -289,16 +311,25 @@ export function OnboardingCheckout() {
           <Show
             when={hasSelection()}
             fallback={
-              <div class="st-notice space-y-3">
-                <div>{t("student.onboarding.checkout.coursesEmpty")}</div>
-                <A
-                  href={backToPathHref()}
-                  class="st-btn st-btn-secondary"
-                  onClick={restorePath}
-                >
-                  {t("student.onboarding.checkout.backToCourses")}
-                </A>
-              </div>
+              <Show
+                when={isExpert()}
+                fallback={
+                  <div class="st-notice space-y-3">
+                    <div>{t("student.onboarding.checkout.coursesEmpty")}</div>
+                    <A
+                      href={backToPathHref()}
+                      class="st-btn st-btn-secondary"
+                      onClick={restorePath}
+                    >
+                      {t("student.onboarding.checkout.backToCourses")}
+                    </A>
+                  </div>
+                }
+              >
+                <div class="st-notice">
+                  {t("start.expert.subscriptionBody")}
+                </div>
+              </Show>
             }
           >
             <For each={selectedCourseItems()}>
@@ -409,6 +440,36 @@ export function OnboardingCheckout() {
           )}
         </Show>
 
+        <Show when={isExpert()}>
+          <div
+            role="status"
+            class="space-y-2 rounded-md border border-[var(--st-line)] bg-[var(--st-surface)] p-5 text-sm"
+          >
+            <Show
+              when={!paymentConfirmed()}
+              fallback={
+                <div class="font-bold">
+                  {t("student.onboarding.checkout.confirmedMessage")}
+                </div>
+              }
+            >
+              <div class="font-bold">
+                {t("student.onboarding.checkout.pendingTitle")}
+              </div>
+              <p>
+                {t("student.onboarding.checkout.pendingBody", {
+                  email: me()?.email ?? "",
+                })}
+              </p>
+              <Show when={checkedStatus()}>
+                <p class="text-[var(--st-muted)]">
+                  {t("student.onboarding.checkout.stillPending")}
+                </p>
+              </Show>
+            </Show>
+          </div>
+        </Show>
+
         <div class="flex flex-wrap items-center justify-center gap-4">
           <Show
             when={!activated()}
@@ -428,6 +489,34 @@ export function OnboardingCheckout() {
                 ? t("student.onboarding.common.saving")
                 : t("student.courses.createPaymentInstructions")}
             </StartButton>
+          </Show>
+          <Show
+            when={
+              isExpert() && !paymentConfirmed() && !hasSelection() && !checkout()
+            }
+          >
+            <a
+              class="st-btn st-btn-primary"
+              href={BOOSTY_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {t("student.onboarding.checkout.boostyCta")}
+            </a>
+          </Show>
+          <Show when={isExpert() && !paymentConfirmed()}>
+            <StartButton
+              variant="secondary"
+              onClick={() => void checkPayment()}
+              disabled={checking()}
+            >
+              {t("student.onboarding.checkout.checkStatusCta")}
+            </StartButton>
+          </Show>
+          <Show when={isExpert() && paymentConfirmed()}>
+            <A href="/onboarding/expert" class="st-btn st-btn-primary">
+              {t("start.plan.continue")}
+            </A>
           </Show>
           {/* Offered after a free activation too: the community is paid there. */}
           <Show when={checkout()}>
@@ -452,7 +541,7 @@ export function OnboardingCheckout() {
           {t("student.onboarding.checkout.afterPaymentTitle")}
         </h2>
         <p>
-          {isFirstHundred()
+          {isFirstHundred() && !isExpert()
             ? t("student.onboarding.checkout.afterPaymentFree")
             : t("student.onboarding.checkout.afterPaymentManual")}
         </p>

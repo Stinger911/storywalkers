@@ -93,12 +93,20 @@ class FakeCollectionWithSubcollections(FakeCollection):
 
 class FakeFirestore:
     def __init__(
-        self, courses_data=None, lesson_data=None, fx_data=None, config_data=None
+        self,
+        courses_data=None,
+        lesson_data=None,
+        fx_data=None,
+        config_data=None,
+        plans_data=None,
+        plan_steps_data=None,
     ):
         self._courses = courses_data or {}
         self._lessons = lesson_data or {}
         self._fx = fx_data or {}
         self._config = config_data or {}
+        self._plans = plans_data or {}
+        self._plan_steps = plan_steps_data or {}
 
     def collection(self, name):
         if name == "courses":
@@ -109,6 +117,14 @@ class FakeFirestore:
                     for course_id, lessons in self._lessons.items()
                 },
             )
+        if name == "student_plans":
+            return FakeCollectionWithSubcollections(
+                self._plans,
+                {
+                    uid: {"steps": steps}
+                    for uid, steps in self._plan_steps.items()
+                },
+            )
         if name == "fx_rates":
             return FakeCollection(self._fx)
         if name == "config":
@@ -116,7 +132,11 @@ class FakeFirestore:
         raise ValueError(f"unsupported collection {name}")
 
 
-def _student(status: str = "active"):
+def _student(
+    status: str = "active",
+    selected_courses: list[str] | None = None,
+    owned_lessons: list[dict[str, str]] | None = None,
+):
     return {
         "uid": "u1",
         "email": "u1@example.com",
@@ -124,6 +144,8 @@ def _student(status: str = "active"):
         "role": "student",
         "status": status,
         "roleRaw": "student",
+        "selectedCourses": selected_courses or [],
+        "ownedLessons": owned_lessons or [],
     }
 
 
@@ -435,7 +457,7 @@ def test_onboarding_user_can_list_active_lessons(monkeypatch):
 
 def test_active_student_can_read_active_lessons(monkeypatch):
     fake_db = FakeFirestore(
-        courses_data={"c1": {"title": "Course A"}},
+        courses_data={"c1": {"title": "Course A", "isActive": True}},
         lesson_data={
             "c1": {
                 "l1": {
@@ -455,7 +477,9 @@ def test_active_student_can_read_active_lessons(monkeypatch):
         },
     )
     monkeypatch.setattr(courses, "get_firestore_client", lambda: fake_db)
-    app.dependency_overrides[auth_deps.get_current_user] = _student
+    app.dependency_overrides[auth_deps.get_current_user] = lambda: _student(
+        selected_courses=["c1"]
+    )
     client = TestClient(app)
 
     response = client.get("/api/courses/c1/lessons")
@@ -465,6 +489,36 @@ def test_active_student_can_read_active_lessons(monkeypatch):
     assert [item["id"] for item in payload["items"]] == ["l1"]
     assert payload["items"][0]["content"] == "Text 1"
     assert payload["items"][0]["materialUrl"] == "https://example.com/material"
+
+    app.dependency_overrides.clear()
+
+
+def test_active_student_without_entitlement_gets_redacted_lesson_list(monkeypatch):
+    long_content = " ".join(f"word{i}" for i in range(1, 25))
+    fake_db = FakeFirestore(
+        courses_data={"c1": {"title": "Course A", "isActive": True}},
+        lesson_data={
+            "c1": {
+                "l1": {
+                    "title": "Lesson 1",
+                    "content": long_content,
+                    "materialUrl": "https://example.com/material",
+                    "order": 1,
+                    "isActive": True,
+                }
+            }
+        },
+    )
+    monkeypatch.setattr(courses, "get_firestore_client", lambda: fake_db)
+    app.dependency_overrides[auth_deps.get_current_user] = _student
+    client = TestClient(app)
+
+    response = client.get("/api/courses/c1/lessons")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["items"][0]["content"] == " ".join(f"word{i}" for i in range(1, 21))
+    assert payload["items"][0]["materialUrl"] is None
 
     app.dependency_overrides.clear()
 
@@ -529,7 +583,7 @@ def test_staff_can_read_inactive_lesson_detail(monkeypatch):
 
 def test_active_user_get_lesson_by_id(monkeypatch):
     fake_db = FakeFirestore(
-        courses_data={"c1": {"title": "Course A"}},
+        courses_data={"c1": {"title": "Course A", "isActive": True}},
         lesson_data={
             "c1": {
                 "l1": {
@@ -542,7 +596,9 @@ def test_active_user_get_lesson_by_id(monkeypatch):
         },
     )
     monkeypatch.setattr(courses, "get_firestore_client", lambda: fake_db)
-    app.dependency_overrides[auth_deps.get_current_user] = _student
+    app.dependency_overrides[auth_deps.get_current_user] = lambda: _student(
+        owned_lessons=[{"courseId": "c1", "lessonId": "l1"}]
+    )
     client = TestClient(app)
 
     response = client.get("/api/courses/c1/lessons/l1")
@@ -550,5 +606,58 @@ def test_active_user_get_lesson_by_id(monkeypatch):
     assert response.status_code == 200
     assert response.json()["id"] == "l1"
     assert response.json()["content"] == "Text 1"
+
+    app.dependency_overrides.clear()
+
+
+def test_active_student_cannot_read_unowned_lesson_detail(monkeypatch):
+    fake_db = FakeFirestore(
+        courses_data={"c1": {"title": "Course A", "isActive": True}},
+        lesson_data={
+            "c1": {
+                "l1": {
+                    "title": "Lesson 1",
+                    "content": "Secret",
+                    "order": 1,
+                    "isActive": True,
+                }
+            }
+        },
+    )
+    monkeypatch.setattr(courses, "get_firestore_client", lambda: fake_db)
+    app.dependency_overrides[auth_deps.get_current_user] = _student
+    client = TestClient(app)
+
+    response = client.get("/api/courses/c1/lessons/l1")
+
+    assert response.status_code == 403
+    assert response.json()["error"]["code"] == "forbidden"
+
+    app.dependency_overrides.clear()
+
+
+def test_student_cannot_list_lessons_of_inactive_course(monkeypatch):
+    fake_db = FakeFirestore(
+        courses_data={"c1": {"title": "Hidden", "isActive": False}},
+        lesson_data={
+            "c1": {
+                "l1": {
+                    "title": "Lesson 1",
+                    "content": "Secret",
+                    "order": 1,
+                    "isActive": True,
+                }
+            }
+        },
+    )
+    monkeypatch.setattr(courses, "get_firestore_client", lambda: fake_db)
+    app.dependency_overrides[auth_deps.get_current_user] = lambda: _student(
+        selected_courses=["c1"]
+    )
+    client = TestClient(app)
+
+    response = client.get("/api/courses/c1/lessons")
+
+    assert response.status_code == 404
 
     app.dependency_overrides.clear()

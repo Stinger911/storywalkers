@@ -1,3 +1,4 @@
+import hmac
 from datetime import datetime, timezone
 from typing import Any
 
@@ -24,7 +25,7 @@ async def _require_staff_or_job_token(
     settings = get_settings()
     job_token = (settings.JOB_TOKEN or "").strip()
     provided = (request.headers.get("X-Job-Token") or "").strip()
-    if job_token and provided == job_token:
+    if job_token and hmac.compare_digest(provided, job_token):
         return {"authMode": "job_token"}
 
     user = await get_current_user(request, credentials)

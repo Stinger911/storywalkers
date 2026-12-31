@@ -1,9 +1,10 @@
 from datetime import datetime
 from enum import Enum
-from urllib.parse import urlparse
 
 from pydantic import BaseModel, Field, StrictInt, field_validator
 from pydantic_core import PydanticCustomError
+
+from app.core.urls import validate_optional_http_url
 
 
 def _trim_optional(value: str | None) -> str | None:
@@ -21,20 +22,12 @@ def _trim_required(value: str) -> str:
 
 
 def _validate_optional_url(value: str | None) -> str | None:
-    trimmed = _trim_optional(value)
-    if trimmed is None:
-        return None
-    parsed = urlparse(trimmed)
-    if parsed.scheme in {"http", "https"} and parsed.netloc:
-        return trimmed
-    # Backward-compatible normalization for links entered without scheme.
-    if "://" not in trimmed:
-        candidate = f"https://{trimmed}"
-        parsed_candidate = urlparse(candidate)
-        if parsed_candidate.netloc:
-            return candidate
-    # Keep legacy/non-standard values instead of failing request validation.
-    return trimmed
+    return validate_optional_http_url(
+        value,
+        allow_bare_domain=True,
+        error_code="invalid_url",
+        error_message="URL must use http or https with a valid hostname",
+    )
 
 
 def _normalize_tags(values: list[str]) -> list[str]:

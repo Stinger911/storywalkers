@@ -15,6 +15,7 @@ import { TextField, TextFieldInput, TextFieldLabel, TextFieldTextArea } from '..
 import { showToast } from '../../components/ui/toast'
 import { useMe } from '../../lib/useMe'
 import { useI18n } from '../../lib/i18n'
+import { safeExternalUrl } from '../../lib/safeUrl'
 import { useMyPlan } from './studentPlanContext'
 import { useStudentLayoutRail } from './StudentLayout'
 import { StudentPathVisualization } from './StudentPathVisualization'
@@ -361,7 +362,7 @@ export function StudentHome(props: { readOnly?: boolean }) {
                             <div class="rounded-full border border-border/70 bg-muted/30 px-3 py-1 text-xs font-semibold text-muted-foreground">
                               {t('student.home.courseProgress', activeCourseProgress())}
                             </div>
-                            <Show when={course().trialLessonUrl}>
+                            <Show when={safeExternalUrl(course().trialLessonUrl)}>
                               {(trialLessonUrl) => (
                                 <Button
                                   as="a"

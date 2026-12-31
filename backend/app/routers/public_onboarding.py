@@ -2,8 +2,9 @@
 
 Steps 1-4 of the funnel run before registration (see
 `sw/Docs/plan_youtube_onboarding.md`), so these two endpoints are the only ones
-in the API without a Firebase token. Both are read-only and return no prices or
-lesson content.
+in the API without a Firebase token. Both are read-only and return no lesson
+content (`/onboarding/plan` returns course metadata including `priceUsdCents`
+for the plan step).
 """
 
 import time
@@ -35,6 +36,8 @@ CHANNEL_CACHE_COLLECTION = "youtube_channel_cache"
 
 # Best-effort, per-instance throttle: Cloud Run may run several instances, so
 # this caps abuse rather than enforcing an exact global quota.
+_RATE_LIMIT_WINDOW_SECONDS = 60.0
+_MAX_RATE_LIMIT_KEYS = 10_000
 _rate_limit_hits: dict[str, list[float]] = {}
 
 
@@ -45,11 +48,29 @@ def reset_rate_limits() -> None:
 def _client_ip(request: Request) -> str:
     forwarded = request.headers.get("X-Forwarded-For")
     if forwarded:
-        first = forwarded.split(",")[0].strip()
-        if first:
-            return first
+        parts = [part.strip() for part in forwarded.split(",") if part.strip()]
+        # Cloud Run/GFE appends the connecting client IP on the right; taking
+        # the rightmost hop avoids trivial spoofing of the leftmost value.
+        if parts:
+            return parts[-1]
     client = request.client
     return client.host if client else "unknown"
+
+
+def _prune_rate_limit_hits(now: float) -> None:
+    stale_keys = [
+        key
+        for key, timestamps in _rate_limit_hits.items()
+        if not timestamps or now - timestamps[-1] >= _RATE_LIMIT_WINDOW_SECONDS
+    ]
+    for key in stale_keys:
+        _rate_limit_hits.pop(key, None)
+    if len(_rate_limit_hits) >= _MAX_RATE_LIMIT_KEYS:
+        oldest_key = min(
+            _rate_limit_hits,
+            key=lambda key: _rate_limit_hits[key][-1],
+        )
+        _rate_limit_hits.pop(oldest_key, None)
 
 
 def _enforce_rate_limit(request: Request) -> None:
@@ -58,7 +79,15 @@ def _enforce_rate_limit(request: Request) -> None:
         return
     now = time.monotonic()
     key = _client_ip(request)
-    hits = [hit for hit in _rate_limit_hits.get(key, []) if now - hit < 60.0]
+    if key not in _rate_limit_hits and len(_rate_limit_hits) >= _MAX_RATE_LIMIT_KEYS:
+        _prune_rate_limit_hits(now)
+    elif len(_rate_limit_hits) > _MAX_RATE_LIMIT_KEYS // 2:
+        _prune_rate_limit_hits(now)
+    hits = [
+        hit
+        for hit in _rate_limit_hits.get(key, [])
+        if now - hit < _RATE_LIMIT_WINDOW_SECONDS
+    ]
     if len(hits) >= limit:
         _rate_limit_hits[key] = hits
         raise AppError(
@@ -160,32 +189,41 @@ async def lookup_youtube_channel(
     return {"channel": channel, "cached": False}
 
 
+def _goal_response_payload(goal_id: str, data: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "id": goal_id,
+        "title": data.get("title") if isinstance(data.get("title"), str) else "",
+        "slug": data.get("slug") or None,
+    }
+
+
 def _resolve_goal(db: firestore.Client, goal: str) -> dict[str, Any]:
     needle = goal.strip()
     if not needle:
         raise AppError(
             code="validation_error", message="goal is required", status_code=400
         )
-    for snap in db.collection("goals").stream():
+    goals_ref = db.collection("goals")
+    direct_snap = goals_ref.document(needle).get()
+    if direct_snap.exists:
+        data = direct_snap.to_dict() or {}
+        if data.get("isActive") is not False:
+            return _goal_response_payload(direct_snap.id, data)
+    for snap in goals_ref.where("slug", "==", needle.lower()).stream():
         data = snap.to_dict() or {}
         if data.get("isActive") is False:
             continue
-        if snap.id == needle or data.get("slug") == needle.lower():
-            return {
-                "id": snap.id,
-                "title": data.get("title")
-                if isinstance(data.get("title"), str)
-                else "",
-                "slug": data.get("slug") or None,
-            }
+        return _goal_response_payload(snap.id, data)
     raise AppError(code="not_found", message="Goal not found", status_code=404)
 
 
 @router.get("/onboarding/plan")
 async def get_onboarding_plan(
+    request: Request,
     goal: str = Query(..., min_length=1, max_length=64),
     format: str | None = Query(None, max_length=32),
 ):
+    _enforce_rate_limit(request)
     db = get_firestore_client()
     goal_payload = _resolve_goal(db, goal)
     excluded = set(excluded_tags_for_format(format or ""))

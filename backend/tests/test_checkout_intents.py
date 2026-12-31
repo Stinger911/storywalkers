@@ -199,6 +199,29 @@ def test_checkout_intent_auto_activates_zero_amount_for_first_hundred_students(
     app.dependency_overrides.clear()
 
 
+def test_checkout_intent_does_not_auto_activate_expert_track(monkeypatch):
+    fake_db = FakeFirestore(
+        courses={"c1": {"priceUsdCents": 1200, "isActive": True}},
+        users={
+            "u1": {"status": "disabled", "youtubeOnboarding": {"track": "expert"}}
+        },
+    )
+    monkeypatch.setattr(checkout, "get_firestore_client", lambda: fake_db)
+    app.dependency_overrides[auth_deps.get_current_user] = lambda: {
+        **_student("disabled"),
+        "isFirstHundred": True,
+    }
+    client = TestClient(app)
+
+    response = client.post("/api/checkout/intents", json={"selectedCourses": ["c1"]})
+
+    assert response.status_code == 201
+    assert fake_db._payments["doc_1"]["status"] == "created"
+    assert fake_db._users["u1"]["status"] == "disabled"
+
+    app.dependency_overrides.clear()
+
+
 def test_checkout_intent_retries_activation_code_until_unique(monkeypatch):
     fake_db = FakeFirestore(
         courses={

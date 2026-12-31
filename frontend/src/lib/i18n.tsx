@@ -540,6 +540,11 @@ type RawDictionary = {
         communityLabel: string;
         totalLabel: string;
         boostyCta: string;
+        pendingTitle: string;
+        pendingBody: string;
+        stillPending: string;
+        checkStatusCta: string;
+        confirmedMessage: string;
         firstHundredCardTitle: string;
         firstHundredCardBody: string;
         afterPaymentTitle: string;
@@ -828,7 +833,7 @@ const dictionaries: Record<Locale, RawDictionary> = {
         emailLinkSent:
           "Sign-in link sent. Open the email and follow the link to continue.",
         emailLinkSentSetPassword:
-          "This email already exists. We sent a sign-in link. Open it to sign in and enable password login.",
+          "This email already exists. We sent a sign-in link. Open it to sign in.",
         linkSignedIn: "Signed in with the email link.",
         linkSignedInPasswordEnabled:
           "Signed in with email link. Password login is now enabled for this email.",
@@ -1143,6 +1148,12 @@ const dictionaries: Record<Locale, RawDictionary> = {
           communityLabel: "StoryWalkers Community",
           totalLabel: "Total price:",
           boostyCta: "Go to Boosty",
+          pendingTitle: "Waiting for payment confirmation",
+          pendingBody:
+            "The community subscription is required to continue. After paying on Boosty, send support your account email: {email}. The team confirms the payment manually.",
+          stillPending: "The payment is not confirmed yet.",
+          checkStatusCta: "Check payment status",
+          confirmedMessage: "Your payment is confirmed.",
           firstHundredCardTitle: "Congratulations!",
           firstHundredCardBody:
             "You are one of the first 100 students on our platform. All current and future courses will be free for you.",
@@ -1433,7 +1444,7 @@ const dictionaries: Record<Locale, RawDictionary> = {
         emailLinkSent:
           "Ссылка для входа отправлена. Откройте письмо и перейдите по ссылке.",
         emailLinkSentSetPassword:
-          "Этот email уже существует. Мы отправили ссылку для входа. Откройте её, чтобы войти и включить вход по паролю.",
+          "Этот email уже существует. Мы отправили ссылку для входа. Откройте её, чтобы войти.",
         linkSignedIn: "Вход по ссылке выполнен.",
         linkSignedInPasswordEnabled:
           "Вход по ссылке выполнен. Вход по паролю для этого email теперь включён.",
@@ -1752,6 +1763,12 @@ const dictionaries: Record<Locale, RawDictionary> = {
           communityLabel: "Сообщество Сториходцы",
           totalLabel: "Итого:",
           boostyCta: "Перейти в Boosty",
+          pendingTitle: "Ожидаем подтверждение оплаты",
+          pendingBody:
+            "Чтобы продолжить, нужна подписка на сообщество. После оплаты на Boosty отправьте в поддержку email вашего аккаунта: {email}. Команда подтверждает оплату вручную.",
+          stillPending: "Оплата пока не подтверждена.",
+          checkStatusCta: "Проверить статус оплаты",
+          confirmedMessage: "Оплата подтверждена.",
           firstHundredCardTitle: "Поздравляем!",
           firstHundredCardBody:
             "Вы один из первых 100 учеников на нашей платформе. Все доступные сейчас и все будущие курсы будут для вас бесплатными.",

@@ -464,6 +464,48 @@ def test_patch_student_role_validation(monkeypatch):
     app.dependency_overrides.clear()
 
 
+def test_expert_cannot_change_role_or_create_staff(monkeypatch):
+    def _override_expert():
+        return {
+            "uid": "exp-1",
+            "email": "exp@example.com",
+            "displayName": "Expert User",
+            "role": "staff",
+            "status": "active",
+            "roleRaw": "expert",
+        }
+
+    users = {"s1": {"role": "student", "status": "active", "email": "s1@x.com"}}
+    fake_db = FakeFirestore(users)
+    monkeypatch.setattr(admin_students, "get_firestore_client", lambda: fake_db)
+    monkeypatch.setattr(
+        admin_students,
+        "get_or_create_user",
+        lambda email, display_name=None: type("AuthUser", (), {"uid": "new-exp"})(),
+    )
+    app.dependency_overrides[get_current_user] = _override_expert
+    app.dependency_overrides[require_staff] = _override_expert
+    client = TestClient(app)
+
+    patch_resp = client.patch("/api/admin/students/s1", json={"role": "admin"})
+    assert patch_resp.status_code == 403
+    assert users["s1"]["role"] == "student"
+
+    create_resp = client.post(
+        "/api/admin/students",
+        json={"email": "a2@x.com", "displayName": "A2", "role": "admin"},
+    )
+    assert create_resp.status_code == 403
+
+    invalid_role_resp = client.post(
+        "/api/admin/students",
+        json={"email": "a3@x.com", "displayName": "A3", "role": "superadmin"},
+    )
+    assert invalid_role_resp.status_code == 400
+
+    app.dependency_overrides.clear()
+
+
 def test_create_student_defaults_status_to_disabled(monkeypatch):
     users = {}
     fake_db = FakeFirestore(users)

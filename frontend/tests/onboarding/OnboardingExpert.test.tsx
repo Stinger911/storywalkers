@@ -51,6 +51,22 @@ describe("OnboardingExpert", () => {
     expect(cta?.getAttribute("href")).toContain("boosty.to");
   });
 
+  it("sends an unconfirmed expert back to checkout", () => {
+    meMock.mockReturnValue({
+      uid: "u1",
+      role: "student",
+      status: "disabled",
+      youtubeOnboarding: { hasChannel: true, track: "expert" },
+    });
+
+    const { container } = renderPage();
+
+    expect(
+      container.querySelector('[data-navigate="/onboarding/checkout"]'),
+    ).not.toBeNull();
+    expect(screen.queryByText("An expert is building your path")).toBeNull();
+  });
+
   it("sends anonymous visitors to login", () => {
     meMock.mockReturnValue(null);
 

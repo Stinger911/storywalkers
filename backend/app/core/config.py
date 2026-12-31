@@ -26,6 +26,7 @@ class Settings(BaseSettings):
     GMAIL_PUBSUB_TOPIC: str | None = None
     GMAIL_WEBHOOK_SECRET: str | None = None
     BOOSTY_EMAIL_FILTER: str = "Boosty"
+    BOOSTY_SENDER_DOMAINS: str = "boosty.to"
     GMAIL_WEBHOOK_MAX_MESSAGES: int = 20
     JOB_TOKEN: str | None = None
     PAYMENT_REJECT_NOTIFY: bool = True

@@ -10,6 +10,7 @@ import {
   DialogTitle,
 } from "../../components/ui/dialog";
 import { Markdown } from "../../components/ui/markdown";
+import { safeExternalUrl } from "../../lib/safeUrl";
 import { getYouTubeEmbedUrl } from "../../lib/youtube";
 import { cn } from "../../lib/utils";
 import type { StudentPathStep } from "./studentPathTypes";
@@ -334,18 +335,20 @@ export function StudentPathVisualization(props: StudentPathVisualizationProps) {
                         <span class="text-muted-foreground">{step().doneComment}</span>
                       </div>
                     </Show>
-                    <Show when={step().isDone && step().doneLink}>
-                      <div class="text-xs">
-                        <span class="font-semibold">{props.doneLinkLabel} </span>
-                        <a
-                          href={step().doneLink ?? "#"}
-                          target="_blank"
-                          rel="noopener"
-                          class="text-primary underline"
-                        >
-                          {step().doneLink}
-                        </a>
-                      </div>
+                    <Show when={step().isDone && safeExternalUrl(step().doneLink)}>
+                      {(doneLink) => (
+                        <div class="text-xs">
+                          <span class="font-semibold">{props.doneLinkLabel} </span>
+                          <a
+                            href={doneLink()}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            class="text-primary underline"
+                          >
+                            {doneLink()}
+                          </a>
+                        </div>
+                      )}
                     </Show>
                     <Show when={step().materialUrl}>
                       <button

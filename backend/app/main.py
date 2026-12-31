@@ -46,6 +46,12 @@ logger.info(
 
 OPENAPI_PATH = Path(__file__).with_name("openapi.yaml")
 OPENAPI_ENABLED_ENVS = {"local", "development", "test", "testing"}
+AUTH_OPTIONAL_ENVS = {"local", "test", "testing"}
+
+if not settings.AUTH_REQUIRED and settings.ENV.lower() not in AUTH_OPTIONAL_ENVS:
+    raise RuntimeError(
+        "AUTH_REQUIRED=false is forbidden outside local/test environments"
+    )
 
 
 def _openapi_enabled(env: str) -> bool:
