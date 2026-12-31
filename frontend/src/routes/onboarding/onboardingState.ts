@@ -25,6 +25,14 @@ export function isExpertTrack(me: MeProfile): boolean {
   return me.youtubeOnboarding?.track === "expert";
 }
 
+/**
+ * Accounts start as "disabled" and are opened only by a payment activation or by
+ * staff, so these statuses are the system's confirmation of the payment.
+ */
+export function isAccessConfirmed(me: MeProfile): boolean {
+  return me.status === "active" || me.status === "community_only";
+}
+
 export function getNextOnboardingStep(me: MeProfile): OnboardingStep {
   if (!me.selectedGoalId) return "start";
   if (!isProfileComplete(me)) return "profile";
@@ -38,7 +46,7 @@ export function getNextOnboardingStep(me: MeProfile): OnboardingStep {
 }
 
 export function canAccessOnboardingStep(me: MeProfile, step: OnboardingStep): boolean {
-  if (step === "expert") return isExpertTrack(me);
+  if (step === "expert") return isExpertTrack(me) && isAccessConfirmed(me);
   // The funnel is public; it is also where a path is picked again.
   if (step === "start") return true;
   if (!me.selectedGoalId) return false;
@@ -48,8 +56,11 @@ export function canAccessOnboardingStep(me: MeProfile, step: OnboardingStep): bo
 
 export function isOnboardingIncomplete(me: MeProfile): boolean {
   if (isExpertTrack(me)) {
-    // Nothing left to pick: the account is ready once the profile is filled.
-    return !isProfileComplete(me) || !me.selectedGoalId;
+    // Nothing to pick, but the community payment has to be confirmed. Expired
+    // accounts are left to the /blocked page.
+    return (
+      !isProfileComplete(me) || !me.selectedGoalId || me.status === "disabled"
+    );
   }
   return (
     !isProfileComplete(me) ||

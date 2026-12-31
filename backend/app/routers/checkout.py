@@ -178,7 +178,18 @@ def _normalize_selected_courses(value: object) -> list[str]:
     return normalized
 
 
-def _should_auto_activate_payment(user: dict[str, Any], amount: int) -> bool:
+def _is_expert_track(stored_user: dict[str, Any] | None) -> bool:
+    onboarding = (stored_user or {}).get("youtubeOnboarding")
+    return isinstance(onboarding, dict) and onboarding.get("track") == "expert"
+
+
+def _should_auto_activate_payment(
+    user: dict[str, Any], stored_user: dict[str, Any] | None, amount: int
+) -> bool:
+    # Free courses do not cover the community subscription, which is mandatory on
+    # the expert track: such an account waits for a confirmed payment.
+    if _is_expert_track(stored_user):
+        return False
     return _has_free_courses(user) and amount == 0
 
 
@@ -262,7 +273,7 @@ async def create_checkout_intent(
     fx_rate = _get_fx_rate(db, currency)
     amount = int(round(total_usd_cents * fx_rate))
     activation_code = _generate_unique_activation_code(db)
-    should_auto_activate = _should_auto_activate_payment(user, amount)
+    should_auto_activate = _should_auto_activate_payment(user, stored_user, amount)
 
     now = firestore.SERVER_TIMESTAMP
     doc_ref = db.collection("payments").document()

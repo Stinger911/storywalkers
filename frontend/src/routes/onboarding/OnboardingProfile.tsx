@@ -7,7 +7,12 @@ import type { MeProfile, PatchMePayload } from "../../lib/auth";
 import { useI18n } from "../../lib/i18n";
 import { ButtonRow, StartButton, StartError, StartInput } from "../start/StartUi";
 import { OnboardingLayout } from "./OnboardingLayout";
-import { hasSelectedContent, onboardingPath } from "./onboardingState";
+import {
+  hasSelectedContent,
+  isAccessConfirmed,
+  isExpertTrack,
+  onboardingPath,
+} from "./onboardingState";
 
 const PHONE_LIKE_RE = /^[0-9+\-\s()]+$/;
 
@@ -151,11 +156,12 @@ export function OnboardingProfile() {
   const next = async () => {
     const ok = await save();
     if (!ok) return;
-    // Students who already had a channel get their path from a live expert,
-    // so they skip checkout. Without a picked path they go back to the funnel.
+    // Students who already had a channel get their path from a live expert, who
+    // they reach once the community payment is confirmed. Without a picked path
+    // the others go back to the funnel.
     const me = auth.me();
-    if (me?.youtubeOnboarding?.track === "expert") {
-      void navigate("/onboarding/expert");
+    if (me && isExpertTrack(me)) {
+      void navigate(onboardingPath(isAccessConfirmed(me) ? "expert" : "checkout"));
       return;
     }
     const hasPath = Boolean(me && (hasSelectedContent(me) || me.subscriptionSelected));

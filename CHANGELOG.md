@@ -23,6 +23,10 @@ tags.
 
 ### Added
 
+- The community payment is mandatory on the expert track: the expert screen
+  opens only for a confirmed account (`active` or `community_only`), checkout
+  shows a waiting state until then, and a free "first hundred" checkout no
+  longer activates an expert-track account.
 - Pre-registration funnel under `/start`: channel, topic and format, goal, and a
   learning plan with course and single-lesson selection and prices. Answers are
   saved to the account after sign-in.

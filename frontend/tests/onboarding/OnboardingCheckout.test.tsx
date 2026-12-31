@@ -17,7 +17,7 @@ type MeState = {
   email: string;
   displayName: string;
   role: "student";
-  status: "active";
+  status: "active" | "disabled";
   selectedGoalId: string;
   selectedGoalTitle: string | null;
   profileForm: Record<string, unknown>;
@@ -327,13 +327,15 @@ describe("OnboardingCheckout", () => {
     expect(screen.getAllByText("$22.22")).toHaveLength(2);
   });
 
-  it("offers direct Boosty payment and continues to expert page for expert track without courses", async () => {
-    meState = {
+  it("holds an unpaid expert on checkout until the payment is confirmed", async () => {
+    const [account, setAccount] = createSignal<MeState>({
       ...baseMe(),
+      status: "disabled",
       selectedCourses: [],
       selectedLessons: [],
       youtubeOnboarding: { hasChannel: true, track: "expert" },
-    };
+    });
+    readMe = account;
     vi.mocked(listCourses).mockResolvedValue({ items: [] });
 
     render(() => (
@@ -348,9 +350,20 @@ describe("OnboardingCheckout", () => {
     expect(screen.getByRole("link", { name: "Go to Boosty" }).getAttribute("href")).toContain(
       "boosty.to",
     );
+    expect(screen.queryByRole("link", { name: "Continue" })).toBeNull();
+    expect(screen.getByText("Waiting for payment confirmation")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Check payment status" }));
+    expect(
+      await screen.findByText("The payment is not confirmed yet."),
+    ).toBeInTheDocument();
+    expect(refreshMeMock).toHaveBeenCalled();
+
+    setAccount({ ...account(), status: "active" });
     expect(screen.getByRole("link", { name: "Continue" })).toHaveAttribute(
       "href",
       "/onboarding/expert",
     );
+    expect(screen.queryByRole("link", { name: "Go to Boosty" })).toBeNull();
   });
 });

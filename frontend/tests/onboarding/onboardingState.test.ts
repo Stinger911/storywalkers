@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { MeProfile } from "../../src/lib/auth";
+import { resolveGuardRedirect } from "../../src/lib/routeAccess";
 import {
   canAccessOnboardingStep,
   getNextOnboardingStep,
@@ -155,10 +156,24 @@ describe("onboardingState", () => {
     };
 
     expect(getNextOnboardingStep(withProfile)).toBe("checkout");
-    // No courses to pick, so onboarding is done once the profile is filled.
+    // No courses to pick, so a confirmed payment completes the onboarding.
     expect(isOnboardingIncomplete(withProfile)).toBe(false);
     expect(canAccessOnboardingStep(withProfile, "checkout")).toBe(true);
     expect(canAccessOnboardingStep(withProfile, "expert")).toBe(true);
+
+    const unpaid: MeProfile = { ...withProfile, status: "disabled" };
+    expect(isOnboardingIncomplete(unpaid)).toBe(true);
+    expect(getNextOnboardingStep(unpaid)).toBe("checkout");
+    expect(canAccessOnboardingStep(unpaid, "expert")).toBe(false);
+    expect(
+      resolveGuardRedirect({ me: unpaid, pathname: "/student/home" }),
+    ).toBe("/onboarding/checkout");
+
+    const expired: MeProfile = { ...withProfile, status: "expired" };
+    expect(canAccessOnboardingStep(expired, "expert")).toBe(false);
+    expect(
+      resolveGuardRedirect({ me: expired, pathname: "/student/home" }),
+    ).toBe("/blocked?type=expired");
   });
 
   it("keeps the self-serve track away from the expert screen", () => {

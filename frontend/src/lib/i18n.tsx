@@ -540,6 +540,11 @@ type RawDictionary = {
         communityLabel: string;
         totalLabel: string;
         boostyCta: string;
+        pendingTitle: string;
+        pendingBody: string;
+        stillPending: string;
+        checkStatusCta: string;
+        confirmedMessage: string;
         firstHundredCardTitle: string;
         firstHundredCardBody: string;
         afterPaymentTitle: string;
@@ -1143,6 +1148,12 @@ const dictionaries: Record<Locale, RawDictionary> = {
           communityLabel: "StoryWalkers Community",
           totalLabel: "Total price:",
           boostyCta: "Go to Boosty",
+          pendingTitle: "Waiting for payment confirmation",
+          pendingBody:
+            "The community subscription is required to continue. After paying on Boosty, send support your account email: {email}. The team confirms the payment manually.",
+          stillPending: "The payment is not confirmed yet.",
+          checkStatusCta: "Check payment status",
+          confirmedMessage: "Your payment is confirmed.",
           firstHundredCardTitle: "Congratulations!",
           firstHundredCardBody:
             "You are one of the first 100 students on our platform. All current and future courses will be free for you.",
@@ -1752,6 +1763,12 @@ const dictionaries: Record<Locale, RawDictionary> = {
           communityLabel: "Сообщество Сториходцы",
           totalLabel: "Итого:",
           boostyCta: "Перейти в Boosty",
+          pendingTitle: "Ожидаем подтверждение оплаты",
+          pendingBody:
+            "Чтобы продолжить, нужна подписка на сообщество. После оплаты на Boosty отправьте в поддержку email вашего аккаунта: {email}. Команда подтверждает оплату вручную.",
+          stillPending: "Оплата пока не подтверждена.",
+          checkStatusCta: "Проверить статус оплаты",
+          confirmedMessage: "Оплата подтверждена.",
           firstHundredCardTitle: "Поздравляем!",
           firstHundredCardBody:
             "Вы один из первых 100 учеников на нашей платформе. Все доступные сейчас и все будущие курсы будут для вас бесплатными.",
