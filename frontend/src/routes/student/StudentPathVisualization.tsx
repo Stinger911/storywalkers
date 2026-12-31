@@ -112,7 +112,7 @@ export function StudentPathVisualization(props: StudentPathVisualizationProps) {
   return (
     <>
       <div class="space-y-6">
-        <div class="overflow-hidden rounded-[calc(var(--radius-lg)+4px)] bg-[linear-gradient(180deg,rgba(237,244,255,0.96)_0%,rgba(255,255,255,1)_100%)] p-4 sm:p-6">
+        <div class="overflow-hidden rounded-[calc(var(--radius-lg)+4px)] bg-[image:var(--student-path-bg,linear-gradient(180deg,rgba(237,244,255,0.96)_0%,rgba(255,255,255,1)_100%))] p-4 sm:p-6">
           <div class="overflow-x-auto pb-2">
             <div class="relative min-w-[680px]" style={{ height: `${svgHeight()}px` }}>
               <svg
@@ -127,8 +127,8 @@ export function StudentPathVisualization(props: StudentPathVisualizationProps) {
                   <stop offset="100%" stop-color="rgba(42,104,58,0.16)" />
                 </linearGradient>
                 <linearGradient id="student-path-progress" x1="0%" y1="0%" x2="100%" y2="100%">
-                  <stop offset="0%" stop-color="#4a78a7" />
-                  <stop offset="100%" stop-color="#2a683a" />
+                  <stop offset="0%" style={{ "stop-color": "var(--student-path-progress-from, #4a78a7)" }} />
+                  <stop offset="100%" style={{ "stop-color": "var(--student-path-progress-to, #2a683a)" }} />
                 </linearGradient>
                 <filter id="student-path-glow" x="-30%" y="-30%" width="160%" height="160%">
                   <feGaussianBlur stdDeviation="10" result="blur" />
@@ -144,6 +144,7 @@ export function StudentPathVisualization(props: StudentPathVisualizationProps) {
                   <path
                     d={segment}
                     fill="none"
+                    class="student-path-track"
                     stroke="url(#student-path-track)"
                     stroke-linecap="round"
                     stroke-width="18"
@@ -156,6 +157,7 @@ export function StudentPathVisualization(props: StudentPathVisualizationProps) {
                   <path
                     d={segment}
                     fill="none"
+                    class="student-path-progress"
                     stroke="url(#student-path-progress)"
                     stroke-linecap="round"
                     stroke-width="10"
@@ -170,7 +172,11 @@ export function StudentPathVisualization(props: StudentPathVisualizationProps) {
                   const isLocked = () => point.step.isLocked;
                   const isDone = () => point.step.isDone;
                   const fill = () =>
-                    isDone() ? "#2a683a" : isLocked() ? "#9aa3b2" : "#4a78a7";
+                    isDone()
+                      ? "var(--student-path-done, #2a683a)"
+                      : isLocked()
+                        ? "var(--student-path-locked, #9aa3b2)"
+                        : "var(--student-path-todo, #4a78a7)";
 
                   return (
                     <g>
@@ -178,15 +184,14 @@ export function StudentPathVisualization(props: StudentPathVisualizationProps) {
                         cx={point.x}
                         cy={point.y}
                         r={isSelected() ? "28" : "22"}
-                        fill="rgba(74,120,167,0.08)"
+                        style={{ fill: "var(--student-path-halo, rgba(74,120,167,0.08))" }}
                         filter={isSelected() ? "url(#student-path-glow)" : undefined}
                       />
                       <circle
                         cx={point.x}
                         cy={point.y}
                         r="14"
-                        fill={fill()}
-                        stroke="white"
+                        style={{ fill: fill(), stroke: "var(--student-path-ring, white)" }}
                         stroke-width="4"
                       />
                       <Show when={isDone()}>
@@ -238,6 +243,7 @@ export function StudentPathVisualization(props: StudentPathVisualizationProps) {
                         left: `${point.x}px`,
                         top: `${point.y}px`,
                       }}
+                      data-done={point.step.isDone ? "true" : undefined}
                       aria-pressed={isSelected()}
                       aria-current={isSelected() ? "true" : undefined}
                       onClick={() => {
@@ -252,7 +258,7 @@ export function StudentPathVisualization(props: StudentPathVisualizationProps) {
                               #{String((point.step.order ?? index()) + 1).padStart(2, "0")}
                             </p>
                             <Show when={isCurrent() && !point.step.isDone}>
-                              <span class="inline-flex items-center gap-1 rounded-full bg-[rgba(74,120,167,0.12)] px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-primary">
+                              <span class="inline-flex items-center gap-1 rounded-full bg-[var(--student-path-badge,rgba(74,120,167,0.12))] px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.12em] text-primary">
                                 <Icon
                                   name="auto_stories"
                                   class="text-[12px] leading-none"
@@ -269,10 +275,10 @@ export function StudentPathVisualization(props: StudentPathVisualizationProps) {
                           class={cn(
                             "mt-1 h-2.5 w-2.5 flex-shrink-0 rounded-full",
                             point.step.isDone
-                              ? "bg-[#2a683a]"
+                              ? "bg-[var(--student-path-done,#2a683a)]"
                               : point.step.isLocked
-                                ? "bg-[#9aa3b2]"
-                                : "bg-primary",
+                                ? "bg-[var(--student-path-locked,#9aa3b2)]"
+                                : "bg-[var(--student-path-todo,hsl(var(--primary)))]",
                           )}
                         />
                       </div>

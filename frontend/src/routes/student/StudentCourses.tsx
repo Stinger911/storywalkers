@@ -22,6 +22,7 @@ import {
 } from "../../lib/coursesApi";
 import { getFxRates } from "../../lib/fxApi";
 import { useI18n } from "../../lib/i18n";
+import { StartCheckbox } from "../start/StartUi";
 
 export function StudentCourses() {
   const auth = useAuth();
@@ -261,8 +262,7 @@ export function StudentCourses() {
                           </span>
                         }
                       >
-                        <input
-                          type="checkbox"
+                        <StartCheckbox
                           checked={(selectedLessonsByCourse()[props.course.id] ?? []).includes(lesson.id)}
                           onChange={() => toggleLesson(props.course.id, lesson.id)}
                         />
@@ -291,7 +291,7 @@ export function StudentCourses() {
         description={t("student.courses.description")}
       >
         <Show when={!loading()} fallback={<div class="text-sm text-muted-foreground">{t("student.courses.loading")}</div>}>
-          <Show when={!error()} fallback={<div class="rounded-xl border border-error/40 bg-error/10 p-4 text-sm text-error-foreground">{error()}</div>}>
+          <Show when={!error()} fallback={<div class="student-callout student-callout--error text-sm">{error()}</div>}>
             <div class="space-y-4">
               <Show
                 when={availableCourses().length > 0}
@@ -304,11 +304,17 @@ export function StudentCourses() {
                       const effectivePrice = () => effectiveCoursePriceUsdCents(course);
                       const lessonMode = () => lessonModeByCourse()[course.id] === true;
                       return (
-                        <div class="student-list-card rounded-[calc(var(--radius-lg)+2px)] border border-border/70 bg-card p-4 shadow-none">
-                          <label class="block">
+                        <div
+                          class="st-course student-list-card p-5"
+                          data-selected={
+                            selectedCourseIds().includes(course.id) ||
+                            (selectedLessonsByCourse()[course.id] ?? []).length > 0
+                          }
+                        >
+                          <label class="block cursor-pointer">
                             <div class="flex items-start justify-between gap-3">
                               <div class="space-y-1">
-                                <div class="text-sm font-semibold">{course.title}</div>
+                                <div class="text-sm font-bold">{course.title}</div>
                                 <div class="text-xs text-muted-foreground">{course.shortDescription}</div>
                                 <Show
                                   when={isFirstHundred()}
@@ -325,8 +331,7 @@ export function StudentCourses() {
                                   </div>
                                 </Show>
                               </div>
-                              <input
-                                type="checkbox"
+                              <StartCheckbox
                                 checked={selectedCourseIds().includes(course.id)}
                                 onChange={() => toggleCourse(course.id)}
                               />
@@ -352,11 +357,11 @@ export function StudentCourses() {
                   </For>
                 </div>
 
-                <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/70 bg-muted/30 px-4 py-3">
+                <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/70 bg-[var(--st-surface)] px-4 py-3">
                   <div class="text-sm text-muted-foreground">
                     {t("student.courses.selectedCount", { count: selectedItemsCount() })}
                   </div>
-                  <div class="text-lg font-semibold">
+                  <div class="st-display text-lg text-[var(--st-red)]">
                     {formatCents(totalPrice(), preferredCurrency())}
                   </div>
                 </div>
@@ -380,8 +385,8 @@ export function StudentCourses() {
           <div class="space-y-3 text-sm">
             <For each={invoices()}>
               {(invoice) => (
-                <div class="space-y-2 rounded-xl border border-border/70 bg-card p-4">
-                  <div class="text-lg font-semibold">
+                <div class="space-y-2 st-course p-4">
+                  <div class="st-display text-lg text-[var(--st-red)]">
                     {formatCents(invoice.amount, invoice.currency)}
                   </div>
                   <div>
@@ -439,7 +444,7 @@ export function StudentCourses() {
         {(result) => (
           <SectionCard title={t("student.courses.paymentInstructionsTitle")}>
             <div class="space-y-3 text-sm">
-              <div class="rounded-xl border border-border/70 bg-card p-4">
+              <div class="st-course p-4">
                 <div class="text-xs font-semibold uppercase text-muted-foreground">{t("student.courses.activationCode")}</div>
                 <div class="mt-2 font-mono text-lg">{result().activationCode}</div>
               </div>

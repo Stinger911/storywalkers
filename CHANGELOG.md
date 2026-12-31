@@ -52,6 +52,8 @@ tags.
 
 ### Changed
 
+- The student area (`/student/*`) and the not-found page use the onboarding design,
+  in light and dark themes. Admin pages keep their look.
 - New design for onboarding, sign-in, blocked, profile, expert and payment
   screens, with self-hosted fonts.
 - Simpler sign-in screen: email and password, with an email link and Google as

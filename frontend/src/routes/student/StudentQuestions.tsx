@@ -20,6 +20,7 @@ import { type Question, listQuestions } from "../../lib/questionsApi";
 import { SectionCard } from "../../components/ui/section-card";
 import { SmallStatBadge } from "../../components/ui/small-stat-badge";
 import { useI18n } from "../../lib/i18n";
+import { StartButton } from "../start/StartUi";
 
 type StatusId = "all" | "new" | "answered";
 
@@ -88,7 +89,7 @@ export function StudentQuestions() {
   return (
     <section class="space-y-6">
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <h2 class="text-2xl font-semibold">{t("student.questions.title")}</h2>
+        <h2 class="student-page-title">{t("student.questions.title")}</h2>
         <A href="/student/questions/new" class={buttonVariants()}>
           {t("student.questions.askQuestion")}
         </A>
@@ -161,16 +162,13 @@ export function StudentQuestions() {
 
         <div class="mt-4 flex flex-wrap gap-2">
           {statusTabs().map((tab) => (
-            <button
-              class={`rounded-[var(--radius-md)] border px-3 py-1 text-xs font-semibold ${
-                status() === tab.id
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "border-border/70 bg-background text-muted-foreground"
-              }`}
+            <StartButton
+              variant="small"
+              aria-pressed={status() === tab.id}
               onClick={() => setStatus(tab.id)}
             >
               {tab.label}
-            </button>
+            </StartButton>
           ))}
           <Show when={categoryId()}>
             <SmallStatBadge class="bg-card">{categoryLabel()}</SmallStatBadge>
@@ -179,7 +177,7 @@ export function StudentQuestions() {
       </SectionCard>
 
       <Show when={error()}>
-        <div class="rounded-[var(--radius-md)] border border-error/40 bg-error/10 px-4 py-3 text-sm text-error-foreground">
+        <div class="student-callout student-callout--error text-sm">
           {error()}
         </div>
       </Show>
@@ -190,7 +188,7 @@ export function StudentQuestions() {
             {items().map((question) => (
               <A
                 href={`/student/questions/${question.id}`}
-                class="student-list-card rounded-[calc(var(--radius-md)+2px)] border border-border/70 bg-card px-4 py-3 shadow-none transition hover:border-primary/40"
+                class="st-course student-list-card px-4 py-3"
               >
                 <div class="flex flex-wrap items-center justify-between gap-3">
                   <div class="min-w-0">

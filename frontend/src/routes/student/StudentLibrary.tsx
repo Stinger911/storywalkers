@@ -8,7 +8,7 @@ import {
 } from '../../components/ui/text-field'
 import { listCategories, type Category } from '../../lib/adminApi'
 import { listLibrary, type LibraryEntrySummary } from '../../lib/libraryApi'
-import { Illustration } from '../../components/ui/illustration'
+import { Icon } from '../../components/ui/icon'
 import { SectionCard } from '../../components/ui/section-card'
 import { SmallStatBadge } from '../../components/ui/small-stat-badge'
 import { useI18n } from '../../lib/i18n'
@@ -67,7 +67,7 @@ export function StudentLibrary() {
   return (
     <section class="space-y-6">
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <h2 class="text-2xl font-semibold">{t('student.library.title')}</h2>
+        <h2 class="student-page-title">{t('student.library.title')}</h2>
         <Button variant="outline" onClick={() => void load()}>
           {t('common.refresh')}
         </Button>
@@ -88,12 +88,12 @@ export function StudentLibrary() {
             />
           </TextField>
           <div class="grid gap-2">
-            <label class="text-sm font-medium" for="library-category">
+            <label class="st-label" for="library-category">
               {t('common.category')}
             </label>
             <select
               id="library-category"
-              class="h-10 rounded-md border border-input bg-background px-3 text-sm"
+              class="st-field"
               value={filters().categoryId}
               onChange={(e) =>
                 setFilters({ ...filters(), categoryId: e.currentTarget.value })
@@ -132,13 +132,15 @@ export function StudentLibrary() {
         <Show when={!loading()} fallback={<div class="text-sm">{t('common.loading')}</div>}>
           <div class="grid gap-3 md:grid-cols-2">
             {items().map((entry) => (
-              <div class="rounded-[var(--radius-md)] border border-border/70 bg-card p-4 shadow-rail">
+              <div class="st-course student-list-card p-4">
                 <div class="flex items-start gap-4">
-                  <Illustration
-                    src="/illustrations/goal-thumb.svg"
-                    alt={t('student.library.entryThumbnailAlt')}
-                    class="h-14 w-14"
-                  />
+                  <div
+                    role="img"
+                    aria-label={t('student.library.entryThumbnailAlt')}
+                    class="flex size-12 flex-none items-center justify-center rounded-md bg-[var(--st-red-soft)] text-[var(--st-red-on-soft)]"
+                  >
+                    <Icon name="local_library" class="text-2xl" />
+                  </div>
                   <div class="min-w-0 flex-1">
                     <div class="text-xs text-muted-foreground">
                       {categoryLookup().get(entry.categoryId) || entry.categoryId}

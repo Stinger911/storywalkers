@@ -5,9 +5,11 @@ Derived from the exported Figma frames in `design/figma/` (`s1`–`s5`, `element
 CSS custom properties: `design/figma/start.tokens.css`.
 
 Scope: the five onboarding steps rendered by `StartLayout.tsx` (topic → goal → plan → payment) —
-everything under `.start-theme`. The rest of the app keeps the token layer of `src/App.css`
-(`DESIGN.md` / `DESIGN-DARK.md`); this system deliberately does not touch it, and the onboarding is
-the one place in the product where the visual language is allowed to differ.
+everything under `.start-theme` — plus sign-in, the blocked and not-found pages, and the signed-in
+student area (`/student/*`). The student area gets the same tokens through `body.student-theme`:
+`frontend/src/routes/student/useStudentTheme.ts` sets the class and `studentTheme.css` maps the
+tokens onto the shared `ui/*` components and adds a dark variant. The admin app keeps the token
+layer of `src/App.css` (`DESIGN.md` / `DESIGN-DARK.md`); this system deliberately does not touch it.
 
 ## 1. Creative direction
 
@@ -202,7 +204,7 @@ Fix these when touching the file; the tokens above are the target values.
 
 ## 11. What this system does not cover
 
-- The signed-in app (`/app/*`) and the vault-side marketing pages: those follow `DESIGN.md` /
+- The admin app (`/admin/*`) and the vault-side marketing pages: those follow `DESIGN.md` /
   `DESIGN-DARK.md` and the `src/App.css` token set.
 - Motion assets: the ten `.gif` illustrations in `frontend/public/start/anim/` are referenced by
   filename only — they are not design tokens.
