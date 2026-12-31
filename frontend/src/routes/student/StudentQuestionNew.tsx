@@ -68,8 +68,8 @@ export function StudentQuestionNew() {
   return (
     <section class="space-y-6">
       <div>
-        <h2 class="text-2xl font-semibold">{t("student.questionNew.title")}</h2>
-        <p class="text-sm text-muted-foreground">
+        <h2 class="student-page-title">{t("student.questionNew.title")}</h2>
+        <p class="mt-1.5 text-sm text-muted-foreground">
           {t("student.questionNew.subtitle")}
         </p>
       </div>
@@ -158,7 +158,7 @@ export function StudentQuestionNew() {
       </SectionCard>
 
       <Show when={error()}>
-        <div class="rounded-[var(--radius-md)] border border-error/40 bg-error/10 px-4 py-3 text-sm text-error-foreground">
+        <div class="student-callout student-callout--error text-sm">
           {error()}
         </div>
       </Show>

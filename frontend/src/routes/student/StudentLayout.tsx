@@ -5,9 +5,9 @@ import { Avatar, AvatarFallback } from "../../components/ui/avatar";
 import { Icon } from "../../components/ui/icon";
 import { useAuth } from "../../lib/auth";
 import { useI18n } from "../../lib/i18n";
-import { useTheme } from "../../lib/theme";
 import { cn } from "../../lib/utils";
 import { RequireAuth } from "../RequireAuth";
+import { useStudentTheme } from "./useStudentTheme";
 
 type StudentLayoutProps = {
   children?: JSX.Element;
@@ -23,10 +23,10 @@ export function useStudentLayoutRail() {
 }
 
 export function StudentLayout(props: StudentLayoutProps) {
+  useStudentTheme();
   const auth = useAuth();
   const { t } = useI18n();
   const location = useLocation();
-  const { theme } = useTheme();
   const studentNavItems = createMemo(() => [
     { href: "/student", label: t("student.layout.navDashboard"), icon: "dashboard" },
     { href: "/student/courses", label: t("student.layout.navCourses"), icon: "school" },
@@ -36,7 +36,9 @@ export function StudentLayout(props: StudentLayoutProps) {
 
   const currentPath = () => location.pathname;
   const isActive = (href: string) =>
-    currentPath() === href || currentPath().startsWith(`${href}/`);
+    href === "/student"
+      ? currentPath() === href || currentPath() === "/student/home"
+      : currentPath() === href || currentPath().startsWith(`${href}/`);
   const userInitials = () =>
     (auth.me()?.displayName || "Student")
       .split(/\s+/)
@@ -54,7 +56,7 @@ export function StudentLayout(props: StudentLayoutProps) {
   const [leftRailContent, setLeftRailContent] = createSignal<JSX.Element | null>(null);
 
   const shell = (
-    <div class="student-shell min-h-screen bg-background text-foreground [font-family:'Manrope_Variable','Space_Grotesk_Variable',system-ui,sans-serif]">
+    <div class="student-shell min-h-screen bg-background text-foreground">
       <StudentLayoutRailContext.Provider value={setLeftRailContent}>
         <AppShell
           title={t("student.layout.title")}
@@ -65,17 +67,14 @@ export function StudentLayout(props: StudentLayoutProps) {
             <div class="flex items-center gap-8">
               <A
                 href="/student"
-                class={cn(
-                  "text-xl font-extrabold tracking-[-0.04em]",
-                  theme() === "dark" ? "text-primary" : "text-[#1f3b67]",
-                )}
+                class="st-display text-sm text-[var(--st-red)] sm:text-lg"
               >
                 {t("student.layout.brand")}
               </A>
             </div>
           }
           hideLogout
-          headerClass="border-b-0 bg-background/70"
+          headerClass="border-[var(--st-ink)] bg-background/95"
           headerInnerClass="max-w-[1280px] px-4 py-3 sm:px-6 lg:px-8"
           mainClass={cn(
             "max-w-[1280px] px-4 py-6 sm:px-6 lg:px-8 lg:py-8",
@@ -92,22 +91,8 @@ export function StudentLayout(props: StudentLayoutProps) {
                     {t("student.layout.levelLabel", { level: studentLevel() })}
                   </p>
                 </div>
-                <Avatar
-                  class={cn(
-                    "h-10 w-10 rounded-[var(--radius-md)]",
-                    theme() === "dark"
-                      ? "border border-border/70 bg-[rgba(22,33,42,0.96)]"
-                      : "bg-[rgba(217,227,241,0.95)]",
-                  )}
-                >
-                  <AvatarFallback
-                    class={cn(
-                      "text-xs font-bold text-primary",
-                      theme() === "dark"
-                        ? "bg-[rgba(22,33,42,0.96)]"
-                        : "bg-[rgba(217,227,241,0.95)]",
-                    )}
-                  >
+                <Avatar class="h-10 w-10 rounded-md border border-[var(--st-red-border)]">
+                  <AvatarFallback class="bg-[var(--st-red-soft)] text-xs font-bold text-[var(--st-red-on-soft)]">
                     {userInitials()}
                   </AvatarFallback>
                 </Avatar>
@@ -124,33 +109,19 @@ export function StudentLayout(props: StudentLayoutProps) {
             <aside class="hidden md:block px-2 py-4">
               <div class="sticky top-24 space-y-7">
                 <div class="px-2">
-                  <div
-                    class={cn(
-                      "text-[1.05rem] font-extrabold tracking-[-0.03em]",
-                      theme() === "dark" ? "text-primary" : "text-[#1f3b67]",
-                    )}
-                  >
-                    {t("student.layout.workspaceTitle")}
-                  </div>
+                  <div class="st-display text-sm">{t("student.layout.workspaceTitle")}</div>
                   <Show when={t("student.layout.workspaceSubtitle")}>
                     <div class="text-[10px] font-bold uppercase tracking-[0.14em] text-secondary">
                       {t("student.layout.workspaceSubtitle")}
                     </div>
                   </Show>
                 </div>
-                <nav class="grid gap-1">
+                <nav class="grid gap-2">
                   {studentNavItems().map((item) => (
                     <A
                       href={item.href}
-                      class={cn(
-                        "flex items-center gap-3 px-3 py-3 text-[11px] font-bold uppercase tracking-[0.14em] text-muted-foreground transition-all duration-300 hover:text-primary",
-                        theme() === "dark" ? "hover:bg-white/5" : "hover:bg-white/60",
-                        isActive(item.href)
-                          ? theme() === "dark"
-                            ? "border-r-4 border-secondary bg-[rgba(18,29,38,0.9)] text-secondary"
-                            : "border-r-4 border-secondary bg-[rgba(237,244,255,0.7)] text-secondary"
-                          : "",
-                      )}
+                      class="student-nav-link"
+                      data-active={isActive(item.href) ? "true" : undefined}
                     >
                       <Icon name={item.icon} class="text-[18px]" />
                       <span>{item.label}</span>
@@ -168,19 +139,14 @@ export function StudentLayout(props: StudentLayoutProps) {
       </StudentLayoutRailContext.Provider>
 
       <nav
-        class={cn(
-          "fixed inset-x-0 bottom-0 z-40 flex h-20 items-center justify-around px-4 backdrop-blur-xl md:hidden",
-          theme() === "dark"
-            ? "border-t border-border/70 bg-[rgba(9,20,29,0.92)]"
-            : "bg-white/90",
-        )}
+        class="fixed inset-x-0 bottom-0 z-40 flex h-20 items-center justify-around border-t border-[var(--st-ink)] bg-background px-2 md:hidden"
       >
         {studentNavItems().map((item) => (
           <A
             href={item.href}
             class={cn(
               "flex flex-col items-center gap-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-muted-foreground",
-              isActive(item.href) ? "text-secondary" : "",
+              isActive(item.href) ? "text-primary" : "",
             )}
           >
             <Icon name={item.icon} class="text-[20px]" />

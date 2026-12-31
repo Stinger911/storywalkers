@@ -36,14 +36,14 @@ export function StudentQuestionDetail() {
   return (
     <section class="space-y-6">
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <h2 class="text-2xl font-semibold">{t("student.questionDetail.title")}</h2>
+        <h2 class="student-page-title">{t("student.questionDetail.title")}</h2>
         <A href="/student/questions" class="text-sm text-primary underline">
           {t("student.questionDetail.back")}
         </A>
       </div>
 
       <Show when={error()}>
-        <div class="rounded-[var(--radius-md)] border border-error/40 bg-error/10 px-4 py-3 text-sm text-error-foreground">
+        <div class="student-callout student-callout--error text-sm">
           {error()}
         </div>
       </Show>

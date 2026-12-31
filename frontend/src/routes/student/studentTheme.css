@@ -1,0 +1,378 @@
+/*
+ * Signed-in student area in the look of sign-in and onboarding. Tokens, buttons,
+ * fields, cards and labels come from ../start/startTheme.css; this file maps them
+ * onto the app's Tailwind tokens and styles what the onboarding does not have.
+ *
+ * Everything is scoped to `body.student-theme` (see useStudentTheme.ts), so admin
+ * pages, which share the ui/* components, are not affected.
+ */
+.student-theme {
+  --background: 0 0% 100%;
+  --foreground: 0 0% 7%;
+  --card: 0 0% 100%;
+  --card-foreground: 0 0% 7%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 0 0% 7%;
+  --muted: 0 0% 96%;
+  --muted-foreground: 0 0% 42%;
+  --border: 0 0% 84%;
+  --input: 0 0% 84%;
+  --primary: 359 79% 48%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 359 79% 48%;
+  --secondary-foreground: 0 0% 100%;
+  --accent: 354 78% 95%;
+  --accent-foreground: 0 0% 7%;
+  --error: 354 78% 95%;
+  --error-foreground: 359 79% 43%;
+  --ring: 358 70% 50%;
+
+  /* Inner blocks use calc(var(--radius-*) + 2px): 6px, as the onboarding tiles. */
+  --radius: 0.375rem;
+  --radius-lg: 4px;
+  --radius-md: 4px;
+  --shadow-card: none;
+  --shadow-rail: none;
+
+  --student-stat-label: rgba(255, 255, 255, 0.95);
+  --student-path-bg: none;
+  --student-path-progress-from: var(--st-orange);
+  --student-path-progress-to: var(--st-grad-end);
+  --student-path-done: var(--st-red);
+  --student-path-todo: var(--st-halftone);
+  --student-path-locked: var(--st-line);
+  --student-path-ring: var(--st-paper);
+  --student-path-halo: transparent;
+  --student-path-badge: var(--st-red-soft);
+
+  font-family: var(--st-font-body);
+}
+
+/* The onboarding is light only; the student area keeps its dark mode. */
+.dark .student-theme {
+  --st-red: #ff7570;
+  --st-red-border: #f0565a;
+  --st-red-soft: #3d181b;
+  --st-red-on-soft: #ffa19c;
+  --st-ink: #f2f2f2;
+  --st-line: #454545;
+  --st-paper: #161616;
+  --st-surface: #1f1f1f;
+  --st-subtle: #262626;
+  --st-selected: #241617;
+  --st-halftone: #6a6a6a;
+  --st-muted: #b0b0b0;
+  --st-notice: #33260f;
+  --st-notice-border: #7d5a22;
+
+  --background: 0 0% 9%;
+  --foreground: 0 0% 95%;
+  --card: 0 0% 9%;
+  --card-foreground: 0 0% 95%;
+  --popover: 0 0% 12%;
+  --popover-foreground: 0 0% 95%;
+  --muted: 0 0% 15%;
+  --muted-foreground: 0 0% 69%;
+  --border: 0 0% 27%;
+  --input: 0 0% 27%;
+  --primary: 2 100% 72%;
+  --primary-foreground: 0 0% 7%;
+  --secondary: 2 100% 72%;
+  --secondary-foreground: 0 0% 7%;
+  --accent: 355 43% 17%;
+  --accent-foreground: 0 0% 95%;
+  --error: 355 43% 17%;
+  --error-foreground: 3 100% 81%;
+  --ring: 358 84% 64%;
+}
+
+/* ---------- layout ---------- */
+
+/* Keeps the halftone strips (z-index: -1) above the shell background. */
+.student-shell main {
+  isolation: isolate;
+}
+
+.student-theme .student-page-title {
+  font-size: clamp(1.35rem, 2.4vw, 1.75rem);
+  letter-spacing: 0.01em;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.student-theme .student-course-title {
+  font-family: var(--st-font-display);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: 0.01em;
+}
+
+.student-nav-link {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 0.7rem 0.8rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--st-muted);
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease;
+}
+
+.student-nav-link:hover {
+  border-color: var(--st-red-border);
+  color: var(--st-ink);
+}
+
+.student-nav-link[data-active="true"] {
+  border-color: var(--st-red-border);
+  background: var(--st-red-soft);
+  font-weight: 700;
+  color: var(--st-ink);
+}
+
+/* ---------- cards ---------- */
+
+.student-theme [data-section-card] {
+  border-radius: 24px;
+}
+
+.student-theme [data-section-card] > :first-child h3 {
+  font-family: var(--st-font-display);
+  font-size: 0.875rem;
+  font-weight: 600;
+  line-height: 1.5;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+
+.student-theme .student-stat-card--current {
+  border: 1.5px solid var(--st-ink);
+  background: var(--st-grad);
+}
+
+.student-theme .student-list-card:hover {
+  border-color: var(--st-red-border);
+}
+
+.student-theme .student-callout {
+  border: 1px solid var(--st-notice-border);
+  border-radius: 6px;
+  background: var(--st-notice);
+  padding: 0.75rem 1rem;
+}
+
+.student-theme .student-callout--error {
+  border-color: var(--st-red-border);
+  background: var(--st-red-soft);
+  color: var(--st-red-on-soft);
+}
+
+/* ---------- course tabs ---------- */
+
+.student-theme .student-tabs {
+  gap: 0.5rem;
+  border: 0;
+  background: none;
+  padding: 3px;
+}
+
+.student-theme .student-tab {
+  min-height: 44px;
+  border: 1px solid var(--st-line);
+  border-radius: 6px;
+  background: var(--st-surface);
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--st-ink);
+  box-shadow: none;
+}
+
+.student-theme .student-tab:hover {
+  border-color: var(--st-red-border);
+}
+
+.student-theme .student-tab--active {
+  border-color: var(--st-red-border);
+  background: var(--st-red-soft);
+}
+
+/* ---------- learning path: dashed = ahead, solid = passed, as in the stepper ---------- */
+
+.student-theme .student-path-track {
+  stroke: var(--st-halftone);
+  stroke-width: 1.5;
+  stroke-dasharray: 5 5;
+  stroke-linecap: butt;
+}
+
+.student-theme .student-path-progress {
+  stroke-width: 3;
+}
+
+.student-theme .student-path-node-card {
+  border: 1px solid var(--st-line);
+  border-radius: 6px;
+  background: var(--st-paper);
+  box-shadow: none;
+}
+
+.student-theme .student-path-node-card:hover {
+  border-color: var(--st-red-border);
+}
+
+.student-theme .student-path-node-card[data-done="true"] {
+  border-color: var(--st-red-border);
+  background: var(--st-red-soft);
+}
+
+.student-theme .student-path-node-card[data-done="true"] .text-muted-foreground {
+  color: var(--st-ink);
+}
+
+.student-theme .student-path-node-card[aria-pressed="true"] {
+  border-color: var(--st-ink);
+  box-shadow: 0 0 0 1px var(--st-ink);
+}
+
+/* ---------- shared ui/* components ---------- */
+
+.student-theme .ui-button {
+  height: auto;
+  padding: 0.5rem 1.75rem;
+  white-space: normal;
+  text-align: center;
+}
+
+.student-theme .ui-button--sm {
+  min-height: 40px;
+  padding: 0.4rem 1.25rem;
+  font-size: 0.6875rem;
+}
+
+.student-theme .ui-button:disabled {
+  opacity: 1;
+}
+
+/* The outline from startTheme.css is the focus ring; drop Tailwind's second one. */
+.student-theme .ui-button:focus-visible,
+.student-theme .ui-field:focus-visible,
+.student-theme .ui-select-trigger:focus {
+  box-shadow: none;
+}
+
+.student-theme .ui-textarea {
+  height: auto;
+}
+
+.student-theme .ui-label {
+  margin-bottom: 0.25rem;
+  line-height: 1.5;
+}
+
+.student-theme .ui-select-trigger {
+  height: auto;
+  color: var(--st-ink);
+}
+
+.student-theme .ui-select-content {
+  border-color: var(--st-line);
+  border-radius: 6px;
+  box-shadow: 0 12px 24px -12px rgba(0, 0, 0, 0.25);
+}
+
+.student-theme .ui-select-item {
+  border-radius: 4px;
+  padding-right: 2rem;
+}
+
+.student-theme .ui-dialog-title {
+  font-family: var(--st-font-display);
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.35;
+  letter-spacing: 0.01em;
+  color: var(--st-red);
+  padding-right: 1.5rem;
+  overflow-wrap: anywhere;
+}
+
+.student-theme .ui-dialog-close {
+  border-radius: 6px;
+  background: none;
+  padding: 0.25rem;
+  color: var(--st-ink);
+  opacity: 1;
+}
+
+@media (max-width: 639.98px) {
+  .student-theme .ui-dialog-footer {
+    gap: 0.75rem;
+  }
+}
+
+@media (min-width: 640px) {
+  .student-theme .ui-dialog {
+    border: 1.5px solid var(--st-ink);
+    border-radius: 24px;
+  }
+}
+
+.student-theme .ui-user-menu {
+  border: 1.5px solid var(--st-ink);
+  border-radius: 6px;
+}
+
+.student-theme .ui-user-menu-trigger:hover {
+  background: var(--st-surface);
+}
+
+/* ---------- loading ---------- */
+
+.student-theme .loading {
+  display: flex;
+  min-height: 50vh;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.student-theme .loading__dot {
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 999px;
+  background: var(--st-grad);
+  animation: student-loading 1s ease-in-out infinite;
+}
+
+.student-theme .loading__dot:nth-child(2) {
+  animation-delay: 0.15s;
+}
+
+.student-theme .loading__dot:nth-child(3) {
+  animation-delay: 0.3s;
+}
+
+@keyframes student-loading {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .student-theme .loading__dot {
+    animation: none;
+  }
+
+  .student-nav-link {
+    transition: none;
+  }
+}

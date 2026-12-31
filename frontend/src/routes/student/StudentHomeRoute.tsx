@@ -5,6 +5,7 @@ import { useAuth } from "../../lib/auth";
 import { resolveGuardRedirect } from "../../lib/routeAccess";
 import { StudentLayout } from "./StudentLayout";
 import { StudentProfile } from "./StudentProfile";
+import { useStudentTheme } from "./useStudentTheme";
 import {
   getNextOnboardingStep,
   isOnboardingIncomplete,
@@ -12,6 +13,7 @@ import {
 } from "../onboarding/onboardingState";
 
 export function StudentHomeRoute() {
+  useStudentTheme();
   const auth = useAuth();
   const location = useLocation();
   const me = () => auth.me();

@@ -43,7 +43,7 @@ export function StudentLibraryDetail() {
   return (
     <section class="space-y-6">
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <h2 class="text-2xl font-semibold">{t('student.libraryDetail.title')}</h2>
+        <h2 class="student-page-title">{t('student.libraryDetail.title')}</h2>
         <A href="/student/library" class="text-sm text-primary underline">
           {t('student.libraryDetail.back')}
         </A>

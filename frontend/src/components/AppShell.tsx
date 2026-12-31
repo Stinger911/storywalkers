@@ -184,7 +184,7 @@ export function AppShell(props: AppShellProps) {
             <div class="relative" ref={userMenuRef}>
               <button
                 type="button"
-                class="flex items-center gap-2 rounded-[var(--radius-md)] px-1.5 py-1 text-left transition-colors duration-300 hover:bg-white/70"
+                class="ui-user-menu-trigger flex items-center gap-2 rounded-[var(--radius-md)] px-1.5 py-1 text-left transition-colors duration-300 hover:bg-white/70"
                 aria-haspopup="menu"
                 aria-expanded={userMenuOpen()}
                 onClick={() => setUserMenuOpen((open) => !open)}
@@ -208,7 +208,7 @@ export function AppShell(props: AppShellProps) {
                 />
               </button>
               <Show when={userMenuOpen()}>
-                <div class="absolute right-0 top-[calc(100%+0.5rem)] z-40 min-w-[220px] rounded-[calc(var(--radius-md)+2px)] border border-border/70 bg-background p-2 shadow-card">
+                <div class="ui-user-menu absolute right-0 top-[calc(100%+0.5rem)] z-40 min-w-[220px] rounded-[calc(var(--radius-md)+2px)] border border-border/70 bg-background p-2 shadow-card">
                   <button
                     type="button"
                     class="flex w-full items-center gap-3 rounded-[var(--radius-md)] px-3 py-2 text-sm font-medium text-foreground transition-colors duration-200 hover:bg-accent"

@@ -112,7 +112,7 @@ export function StudentHome(props: { readOnly?: boolean }) {
       label: t('student.home.completedLessons'),
       value: String(completedLessonsCount()).padStart(2, "0"),
       icon: "task_alt",
-      iconClass: "text-[#2a683a]",
+      iconClass: "text-[color:var(--student-path-done,#2a683a)]",
     },
     {
       label: t('student.home.nextMilestone'),
@@ -148,7 +148,7 @@ export function StudentHome(props: { readOnly?: boolean }) {
                 <p
                   class={
                     item.emphasis
-                      ? "text-[10px] font-bold uppercase tracking-[0.14em] text-[rgba(209,228,255,0.95)]"
+                      ? "text-[10px] font-bold uppercase tracking-[0.14em] text-[color:var(--student-stat-label,rgba(209,228,255,0.95))]"
                       : "text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground"
                   }
                 >
@@ -179,7 +179,7 @@ export function StudentHome(props: { readOnly?: boolean }) {
             return (
               <button
                 type="button"
-                class="w-full overflow-hidden rounded-[calc(var(--radius-lg)+2px)] bg-primary px-4 py-4 text-left text-white shadow-none transition-opacity hover:opacity-90 active:opacity-80"
+                class="student-stat-card student-stat-card--current w-full overflow-hidden rounded-[calc(var(--radius-lg)+2px)] bg-primary px-4 py-4 text-left text-white shadow-none transition-opacity hover:opacity-90 active:opacity-80"
                 onClick={() => {
                   const step = currentStep()
                   if (!step) return
@@ -194,7 +194,7 @@ export function StudentHome(props: { readOnly?: boolean }) {
           }
           return (
             <div
-              class="rounded-[calc(var(--radius-lg)+2px)] border border-border/70 bg-card px-4 py-4 shadow-none"
+              class="student-stat-card rounded-[calc(var(--radius-lg)+2px)] border border-border/70 bg-card px-4 py-4 shadow-none"
             >
               {inner}
             </div>
@@ -270,7 +270,7 @@ export function StudentHome(props: { readOnly?: boolean }) {
             {t('student.home.greetingEyebrow')}
           </p>
           <div class="space-y-1.5">
-            <h1 class="text-4xl font-extrabold tracking-[-0.05em] text-foreground sm:text-5xl">
+            <h1 class="student-page-title text-4xl font-extrabold tracking-[-0.05em] text-foreground sm:text-5xl">
               {t('student.home.welcomeBack', { name: firstName() })}
             </h1>
             <p class="max-w-3xl text-lg text-muted-foreground">
@@ -322,15 +322,15 @@ export function StudentHome(props: { readOnly?: boolean }) {
               }
             >
               <div class="space-y-5">
-                <div class="flex gap-2 overflow-x-auto rounded-[calc(var(--radius-lg)+2px)] border border-border/70 bg-muted/30 p-1">
+                <div class="student-tabs flex gap-2 overflow-x-auto rounded-[calc(var(--radius-lg)+2px)] border border-border/70 bg-muted/30 p-1">
                   <For each={courseTabs()}>
                     {(course) => (
                       <button
                         type="button"
                         class={
                           activeCourseId() === course.id
-                            ? "whitespace-nowrap rounded-[var(--radius-md)] bg-background px-4 py-2 text-sm font-semibold text-foreground shadow-sm"
-                            : "whitespace-nowrap rounded-[var(--radius-md)] px-4 py-2 text-sm font-semibold text-muted-foreground transition hover:text-foreground"
+                            ? "student-tab student-tab--active whitespace-nowrap rounded-[var(--radius-md)] bg-background px-4 py-2 text-sm font-semibold text-foreground shadow-sm"
+                            : "student-tab whitespace-nowrap rounded-[var(--radius-md)] px-4 py-2 text-sm font-semibold text-muted-foreground transition hover:text-foreground"
                         }
                         onClick={() => setActiveCourseId(course.id)}
                       >
@@ -349,7 +349,7 @@ export function StudentHome(props: { readOnly?: boolean }) {
                             <div class="text-xs font-bold uppercase tracking-[0.14em] text-muted-foreground">
                               {t('student.home.courseTabEyebrow')}
                             </div>
-                            <h2 class="text-2xl font-bold tracking-[-0.03em] text-foreground">
+                            <h2 class="student-course-title text-2xl font-bold tracking-[-0.03em] text-foreground">
                               {course().title}
                             </h2>
                             <Show when={course().description}>
